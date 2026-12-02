@@ -1234,6 +1234,7 @@ function buildMovingHead(
 
   let currentPan = 0;
   let currentTilt = 0.65;
+  let wasMoverInactive = false;
 
   const inst: VoxelBlockInstance = {
     data,
@@ -1255,16 +1256,20 @@ function buildMovingHead(
         consoleState.activeGroups.movingHeads &&
         dmxOn;
       if (!activePower || consoleState.masterDimmer <= 0.01) {
-        beamCone.visible = false;
-        flareSprite.visible = false;
-        beamMat.uniforms.uIntensity.value = 0;
-        lensMat.color.setHex(0x0a0a0c);
-        lensMat.emissive.setHex(0x000000);
-        lensMat.emissiveIntensity = 0;
-        dmxScrMat.emissive.setHex(0x000000);
-        dmxScrMat.emissiveIntensity = 0;
+        if (!wasMoverInactive) {
+          wasMoverInactive = true;
+          beamCone.visible = false;
+          flareSprite.visible = false;
+          beamMat.uniforms.uIntensity.value = 0;
+          lensMat.color.setHex(0x0a0a0c);
+          lensMat.emissive.setHex(0x000000);
+          lensMat.emissiveIntensity = 0;
+          dmxScrMat.emissive.setHex(0x000000);
+          dmxScrMat.emissiveIntensity = 0;
+        }
         return;
       }
+      wasMoverInactive = false;
 
       dmxScrMat.emissive.setHex(0x0ea5e9);
       dmxScrMat.emissiveIntensity = 0.9 * consoleState.masterDimmer;
@@ -1753,6 +1758,8 @@ function buildFlameJet(data: VoxelBlock, glowTex: THREE.Texture): VoxelBlockInst
     wireMat
   );
 
+  let flamesVisibleState = false;
+
   return {
     data,
     root,
@@ -1771,18 +1778,22 @@ function buildFlameJet(data: VoxelBlock, glowTex: THREE.Texture): VoxelBlockInst
         consoleState.masterDimmer > 0.01;
 
       if (!powerOn || !consoleState.flamesBurst) {
-        for (const f of flames) f.sp.visible = false;
+        if (flamesVisibleState) {
+          flamesVisibleState = false;
+          for (const f of flames) f.sp.visible = false;
+        }
         if (powerOn) {
           igniterMat.color.setHex(0xff6b00);
           igniterMat.emissive.setHex(0xff5500);
           igniterMat.emissiveIntensity = 0.55 * consoleState.masterDimmer;
-        } else {
+        } else if (igniterMat.emissiveIntensity !== 0) {
           igniterMat.color.setHex(0x1a120c);
           igniterMat.emissive.setHex(0x000000);
           igniterMat.emissiveIntensity = 0;
         }
         return;
       }
+      flamesVisibleState = true;
 
       const wallNow = performance.now() * 0.001;
       const flicker = 0.88 + 0.14 * Math.sin(wallNow * 34 + idx * 1.9);
@@ -1885,9 +1896,11 @@ function buildFlameCannon(data: VoxelBlock): VoxelBlockInstance {
         !consoleState.momentaryBlackoutHold &&
         consoleState.masterDimmer > 0.01;
       if (!powerOn) {
-        igniterMat.color.setHex(0x1c120c);
-        igniterMat.emissive.setHex(0x000000);
-        igniterMat.emissiveIntensity = 0;
+        if (igniterMat.emissiveIntensity !== 0) {
+          igniterMat.color.setHex(0x1c120c);
+          igniterMat.emissive.setHex(0x000000);
+          igniterMat.emissiveIntensity = 0;
+        }
         return;
       }
       if (consoleState.flameCannonHold) {

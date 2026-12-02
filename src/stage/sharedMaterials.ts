@@ -61,15 +61,12 @@ export const SHARED_HEX_GRILLE_MAT = new THREE.MeshStandardMaterial({
   roughness: 0.38,
 });
 
-// Optical Glass Output Lens Window
-export const SHARED_OPTICAL_GLASS_MAT = new THREE.MeshPhysicalMaterial({
+// Optical Glass Output Lens Window (fast PBR Standard material without heavy clearcoat shader overhead)
+export const SHARED_OPTICAL_GLASS_MAT = new THREE.MeshStandardMaterial({
   color: 0x1e293b,
-  roughness: 0.06,
-  metalness: 0.08,
-  clearcoat: 1.0,
-  clearcoatRoughness: 0.05,
-  ior: 1.54,
-  reflectivity: 0.92,
+  roughness: 0.08,
+  metalness: 0.18,
+  envMapIntensity: 1.5,
   transparent: true,
   opacity: 0.62,
 });

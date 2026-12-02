@@ -8,18 +8,49 @@ import {
 
 export const CUES_STORAGE_KEY = 'beyond3d_saved_cues_v1';
 
+const _defaultCalCache = new Map<string, FixtureCalibration>();
+const _resolvedCalCache = new WeakMap<
+  VoxelBlock,
+  {
+    modelPatch: Partial<FixtureCalibration> | undefined;
+    blockPatch: Partial<FixtureCalibration> | undefined;
+    result: FixtureCalibration;
+  }
+>();
+
 export function resolveEffectiveCalibration(
   block: VoxelBlock,
   cs: ConsoleState
 ): FixtureCalibration {
-  const base = createDefaultCalibration(block.type);
   const modelPatch = cs.modelCalibrations?.[block.type];
   const blockPatch = block.calibration;
-  return {
+
+  if (!modelPatch && !blockPatch) {
+    let def = _defaultCalCache.get(block.type);
+    if (!def) {
+      def = createDefaultCalibration(block.type);
+      _defaultCalCache.set(block.type, def);
+    }
+    return def;
+  }
+
+  const cached = _resolvedCalCache.get(block);
+  if (cached && cached.modelPatch === modelPatch && cached.blockPatch === blockPatch) {
+    return cached.result;
+  }
+
+  let base = _defaultCalCache.get(block.type);
+  if (!base) {
+    base = createDefaultCalibration(block.type);
+    _defaultCalCache.set(block.type, base);
+  }
+  const result: FixtureCalibration = {
     ...base,
     ...(modelPatch ?? {}),
     ...(blockPatch ?? {}),
   };
+  _resolvedCalCache.set(block, { modelPatch, blockPatch, result });
+  return result;
 }
 
 export function isFixtureDmxActive(block: VoxelBlock, cs: ConsoleState): boolean {

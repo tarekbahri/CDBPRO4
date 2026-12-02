@@ -728,12 +728,7 @@ export function createArenaFxSystems(
   pyroSmokePoints.renderOrder = 3;
   scene.add(pyroSmokePoints);
 
-  // Dynamic Warm Orange Point Lights casting firelight onto trusses & crowd
-  const pyroLightL = new THREE.PointLight(0xff6b14, 0, 56, 1.02);
-  const pyroLightR = new THREE.PointLight(0xff7722, 0, 56, 1.02);
-  pyroLightL.position.set(-5.0, 4.2, -0.5);
-  pyroLightR.position.set(5.0, 4.2, -0.5);
-  scene.add(pyroLightL, pyroLightR);
+  // Dynamic pyro firelight is handled by StageCanvas unified flameWashLight via returned flameCannonGlow
 
   let pfCursor = 0;
   let peCursor = 0;
@@ -814,32 +809,13 @@ export function createArenaFxSystems(
     psAlpha[idx] = 0.0;
   };
 
-  let lastAnchorCentroidX = 0;
-  let lastAnchorSpanX = 4.0;
-  let lastAnchorMidY = 4.2;
-  let lastAnchorMidZ = 0;
+
 
   return {
     setFlameCannonAnchors(anchors: FlameCannonAnchor[]) {
       pyroAnchors.length = 0;
       for (const src of anchors) {
         pyroAnchors.push({ ...src });
-      }
-      if (pyroAnchors.length > 0) {
-        let minX = Infinity;
-        let maxX = -Infinity;
-        let sumY = 0;
-        let sumZ = 0;
-        for (const a of pyroAnchors) {
-          if (a.x < minX) minX = a.x;
-          if (a.x > maxX) maxX = a.x;
-          sumY += a.y;
-          sumZ += a.z;
-        }
-        lastAnchorCentroidX = (minX + maxX) * 0.5;
-        lastAnchorSpanX = Math.max(3.5, (maxX - minX) * 0.34);
-        lastAnchorMidY = sumY / pyroAnchors.length + 3.6;
-        lastAnchorMidZ = sumZ / pyroAnchors.length + 0.8;
       }
     },
 
@@ -1235,20 +1211,6 @@ export function createArenaFxSystems(
         pyroSmokeMat.uniforms.uFireGlow.value = pyroGlowEnvelope;
       }
 
-      if (pyroGlowEnvelope > 0.008) {
-        const flickerL = 0.8 + 0.22 * Math.sin(wallNow * 37.0) + 0.1 * Math.cos(wallNow * 59.0);
-        const flickerR = 0.8 + 0.22 * Math.sin(wallNow * 41.0 + 1.4) + 0.1 * Math.cos(wallNow * 53.0);
-
-        pyroLightL.position.set(lastAnchorCentroidX - lastAnchorSpanX, lastAnchorMidY, lastAnchorMidZ);
-        pyroLightR.position.set(lastAnchorCentroidX + lastAnchorSpanX, lastAnchorMidY, lastAnchorMidZ);
-        const baseLightInt = 34.0 * pyroGlowEnvelope * consoleState.masterDimmer * fakeoutScale;
-        pyroLightL.intensity = baseLightInt * flickerL;
-        pyroLightR.intensity = baseLightInt * flickerR;
-      } else {
-        pyroLightL.intensity = 0;
-        pyroLightR.intensity = 0;
-      }
-
       return {
         smokeDensityBoost: smokeEnvelope * 0.014,
         fireworkFlashBoost: powerOn ? Math.min(0.2, skyLightFlash * 0.14) : 0,
@@ -1263,9 +1225,7 @@ export function createArenaFxSystems(
         fireworkSkyLight,
         pyroFlamePoints,
         pyroEmberPoints,
-        pyroSmokePoints,
-        pyroLightL,
-        pyroLightR
+        pyroSmokePoints
       );
       smokeGeo.dispose();
       smokeMat.dispose();

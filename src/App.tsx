@@ -92,6 +92,7 @@ import {
 
 export default function App() {
   const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [introFading, setIntroFading] = useState<boolean>(false);
   const [mode, setMode] = useState<AppMode>('builder');
   const [blocks, setBlocks] = useState<VoxelBlock[]>([]);
   const [undoStack, setUndoStack] = useState<VoxelBlock[][]>([]);
@@ -2350,6 +2351,7 @@ export default function App() {
           }
         >
           <StageCanvas
+            paused={showIntro && !introFading}
             displayPureMode={isDisplayMode}
             mode={isDisplayMode ? 'console' : mode}
             blocks={blocks}
@@ -2638,7 +2640,12 @@ export default function App() {
         onClose={() => setCamPathModalOpen(false)}
       />
 
-      {showIntro && <IntroSplashScreen onComplete={() => setShowIntro(false)} />}
+      {showIntro && (
+        <IntroSplashScreen
+          onFadeStart={() => setIntroFading(true)}
+          onComplete={() => setShowIntro(false)}
+        />
+      )}
     </div>
   );
 }

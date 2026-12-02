@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 interface IntroSplashScreenProps {
   onComplete: () => void;
+  onFadeStart?: () => void;
 }
 
 const INTRO_DURATION_MS = 5000;
@@ -28,19 +29,53 @@ interface DustMote {
   phase: number;
 }
 
-export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete }) => {
+type HueKey = 'cyan' | 'purple' | 'amber';
+
+const COLORS: Record<HueKey, { r: number; g: number; b: number; beam: string; core: string }> = {
+  cyan: { r: 0, g: 240, b: 255, beam: '0, 240, 255', core: '207, 250, 254' },
+  purple: { r: 168, g: 85, b: 247, beam: '168, 85, 247', core: '243, 232, 255' },
+  amber: { r: 245, g: 158, b: 11, beam: '245, 158, 11', core: '254, 243, 199' },
+};
+
+function createRadialSprite(rgb: { r: number; g: number; b: number }, size: number, coreHot: boolean): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const gctx = c.getContext('2d');
+  if (!gctx) return c;
+  const half = size * 0.5;
+  const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+  if (coreHot) {
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    grad.addColorStop(0.28, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.75)`);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  } else {
+    grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 1)`);
+    grad.addColorStop(0.55, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  }
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, size, size);
+  return c;
+}
+
+export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete, onFadeStart }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [progress, setProgress] = useState<number>(0);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const progressLabelRef = useRef<HTMLSpanElement | null>(null);
   const [fadingOut, setFadingOut] = useState<boolean>(false);
   const [useCustomVideo, setUseCustomVideo] = useState<boolean>(false);
   const [logoVisible, setLogoVisible] = useState<boolean>(false);
   const completedRef = useRef<boolean>(false);
   const fadeTimerRef = useRef<number | null>(null);
+  const onFadeStartRef = useRef(onFadeStart);
+  onFadeStartRef.current = onFadeStart;
 
   const triggerExit = useCallback(() => {
     if (completedRef.current) return;
     completedRef.current = true;
     setFadingOut(true);
+    onFadeStartRef.current?.();
     fadeTimerRef.current = window.setTimeout(() => {
       onComplete();
     }, FADE_OUT_MS);
@@ -70,16 +105,26 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
     };
   }, []);
 
-  // 5-second progress timer + auto fade-out
+  // 5-second progress timer + auto fade-out (updates DOM refs directly to avoid 60fps React re-renders)
   useEffect(() => {
     let rafId = 0;
     const start = performance.now();
+    let lastPctInt = -1;
 
     const tick = (now: number) => {
       if (completedRef.current) return;
       const elapsed = now - start;
       const pct = Math.min(100, (elapsed / INTRO_DURATION_MS) * 100);
-      setProgress(pct);
+      if (progressBarRef.current) {
+        progressBarRef.current.style.width = `${pct.toFixed(1)}%`;
+      }
+      const pctInt = Math.round(pct);
+      if (pctInt !== lastPctInt) {
+        lastPctInt = pctInt;
+        if (progressLabelRef.current) {
+          progressLabelRef.current.textContent = `${pctInt}%`;
+        }
+      }
       if (elapsed >= INTRO_DURATION_MS) {
         triggerExit();
         return;
@@ -106,31 +151,82 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+
+    let bgGrad: CanvasGradient | null = null;
+    let floorGlow: CanvasGradient | null = null;
+    let deckGrad: CanvasGradient | null = null;
+    let horizonY = height * 0.64;
+    let vanishX = width * 0.5;
+    let floorH = height - horizonY;
+    let deckW = Math.min(width * 0.56, 680);
+
+    const hazeSprites: Record<HueKey, HTMLCanvasElement> = {
+      cyan: createRadialSprite(COLORS.cyan, 128, false),
+      purple: createRadialSprite(COLORS.purple, 128, false),
+      amber: createRadialSprite(COLORS.amber, 128, false),
+    };
+    const flareSprites: Record<HueKey, HTMLCanvasElement> = {
+      cyan: createRadialSprite(COLORS.cyan, 64, true),
+      purple: createRadialSprite(COLORS.purple, 64, true),
+      amber: createRadialSprite(COLORS.amber, 64, true),
+    };
+
+    const rebuildCachedGradients = () => {
+      horizonY = height * 0.64;
+      vanishX = width * 0.5;
+      floorH = height - horizonY;
+      deckW = Math.min(width * 0.56, 680);
+
+      bgGrad = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.42,
+        10,
+        width * 0.5,
+        height * 0.5,
+        Math.max(width, height) * 0.78
+      );
+      bgGrad.addColorStop(0, '#09111e');
+      bgGrad.addColorStop(0.45, '#05070d');
+      bgGrad.addColorStop(1, '#000000');
+
+      floorGlow = ctx.createLinearGradient(0, horizonY, 0, height);
+      floorGlow.addColorStop(0, 'rgba(0, 240, 255, 0.14)');
+      floorGlow.addColorStop(0.35, 'rgba(168, 85, 247, 0.06)');
+      floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0.95)');
+
+      deckGrad = ctx.createLinearGradient(vanishX - deckW / 2, 0, vanishX + deckW / 2, 0);
+      deckGrad.addColorStop(0, 'rgba(0, 240, 255, 0)');
+      deckGrad.addColorStop(0.25, 'rgba(0, 240, 255, 0.55)');
+      deckGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.7)');
+      deckGrad.addColorStop(0.75, 'rgba(245, 158, 11, 0.55)');
+      deckGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    };
 
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rebuildCachedGradients();
     };
     resize();
     window.addEventListener('resize', resize);
 
-    const hazePuffs: HazePuff[] = Array.from({ length: 18 }, (_, i) => ({
-      x: (i / 18) * width,
+    const hazePuffs: HazePuff[] = Array.from({ length: 12 }, (_, i) => ({
+      x: (i / 12) * width,
       y: height * (0.28 + ((i * 37) % 52) / 100),
       r: Math.max(width, height) * (0.16 + ((i * 19) % 14) / 100),
       vx: (i % 2 === 0 ? 1 : -1) * (10 + (i % 5) * 4),
       vy: ((i % 3) - 1) * 3,
       hue: i % 3 === 0 ? 'cyan' : i % 3 === 1 ? 'purple' : 'amber',
-      alpha: 0.045 + (i % 4) * 0.015,
+      alpha: 0.055 + (i % 4) * 0.016,
       phase: i * 0.9,
     }));
 
-    const dustMotes: DustMote[] = Array.from({ length: 65 }, (_, i) => ({
+    const dustMotes: DustMote[] = Array.from({ length: 48 }, (_, i) => ({
       x: ((i * 73) % 100) * 0.01 * width,
       y: ((i * 41) % 100) * 0.01 * height,
       vx: ((i % 5) - 2) * 5,
@@ -140,51 +236,44 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
       phase: i * 0.7,
     }));
 
-    const COLORS = {
-      cyan: { r: 0, g: 240, b: 255 },
-      purple: { r: 168, g: 85, b: 247 },
-      amber: { r: 245, g: 158, b: 11 },
-    };
-
     const drawLaserBeam = (
       sx: number,
       sy: number,
       angle: number,
       length: number,
       spread: number,
-      rgb: { r: number; g: number; b: number },
+      rgb: { beam: string; core: string },
       intensity: number
     ) => {
-      const ex = sx + Math.cos(angle) * length;
-      const ey = sy + Math.sin(angle) * length;
-      const perpX = -Math.sin(angle);
-      const perpY = Math.cos(angle);
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const ex = sx + cosA * length;
+      const ey = sy + sinA * length;
+      const perpX = -sinA;
+      const perpY = cosA;
       const halfEndW = Math.max(4, Math.tan(spread) * length);
 
-      // Volumetric outer haze cone
-      const coneGrad = ctx.createLinearGradient(sx, sy, ex, ey);
-      coneGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.52 * intensity})`);
-      coneGrad.addColorStop(0.35, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.18 * intensity})`);
-      coneGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
-
+      // Volumetric outer haze cone (single flat additive polygon — zero per-frame gradient allocation)
+      ctx.fillStyle = `rgba(${rgb.beam}, ${(0.13 * intensity).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(sx - perpX * 2, sy - perpY * 2);
       ctx.lineTo(sx + perpX * 2, sy + perpY * 2);
       ctx.lineTo(ex + perpX * halfEndW, ey + perpY * halfEndW);
       ctx.lineTo(ex - perpX * halfEndW, ey - perpY * halfEndW);
       ctx.closePath();
-      ctx.fillStyle = coneGrad;
       ctx.fill();
 
-      // Hot laser core ray
-      const coreGrad = ctx.createLinearGradient(sx, sy, ex, ey);
-      coreGrad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * intensity})`);
-      coreGrad.addColorStop(0.18, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.82 * intensity})`);
-      coreGrad.addColorStop(0.75, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.22 * intensity})`);
-      coreGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+      // Mid-beam glow envelope
+      ctx.strokeStyle = `rgba(${rgb.beam}, ${(0.34 * intensity).toFixed(3)})`;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
 
-      ctx.strokeStyle = coreGrad;
-      ctx.lineWidth = 1.8;
+      // Hot laser core ray
+      ctx.strokeStyle = `rgba(${rgb.core}, ${(0.78 * intensity).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(ex, ey);
@@ -200,53 +289,40 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
       prevTime = now;
       const t = (now - startTime) / 1000;
 
-      // 1. Deep Obsidian Arena Backdrop
+      // 1. Deep Obsidian Arena Backdrop (cached gradient)
       ctx.globalCompositeOperation = 'source-over';
-      const bgGrad = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.42,
-        10,
-        width * 0.5,
-        height * 0.5,
-        Math.max(width, height) * 0.78
-      );
-      bgGrad.addColorStop(0, '#09111e');
-      bgGrad.addColorStop(0.45, '#05070d');
-      bgGrad.addColorStop(1, '#000000');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 1;
+      if (bgGrad) {
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+      }
 
       // 2. 3D Perspective Concert Stage Floor Grid & Deck Horizon
-      const horizonY = height * 0.64;
-      const vanishX = width * 0.5;
-      const floorH = height - horizonY;
-
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, horizonY, width, floorH);
       ctx.clip();
 
-      const floorGlow = ctx.createLinearGradient(0, horizonY, 0, height);
-      floorGlow.addColorStop(0, 'rgba(0, 240, 255, 0.14)');
-      floorGlow.addColorStop(0.35, 'rgba(168, 85, 247, 0.06)');
-      floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0.95)');
-      ctx.fillStyle = floorGlow;
-      ctx.fillRect(0, horizonY, width, floorH);
+      if (floorGlow) {
+        ctx.fillStyle = floorGlow;
+        ctx.fillRect(0, horizonY, width, floorH);
+      }
 
-      // Perspective radial lines
+      // Perspective radial lines (batched single path)
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.17)';
       ctx.lineWidth = 1;
+      ctx.beginPath();
       for (let i = -14; i <= 14; i++) {
-        ctx.beginPath();
         ctx.moveTo(vanishX + i * (width * 0.032), horizonY);
         ctx.lineTo(vanishX + i * (width * 0.145), height + 10);
-        ctx.stroke();
       }
+      ctx.stroke();
+
       // Receding horizontal grid lines
-      for (let row = 0; row < 12; row++) {
-        const norm = (row + ((t * 0.55) % 1)) / 12;
+      for (let row = 0; row < 10; row++) {
+        const norm = (row + ((t * 0.55) % 1)) / 10;
         const y = horizonY + Math.pow(norm, 2.05) * floorH;
-        ctx.strokeStyle = `rgba(34, 211, 238, ${0.06 + norm * 0.22})`;
+        ctx.strokeStyle = `rgba(34, 211, 238, ${(0.06 + norm * 0.22).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(width, y);
@@ -268,17 +344,12 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
       ctx.stroke();
 
       // Upstage deck glowing trim
-      const deckW = Math.min(width * 0.56, 680);
-      const deckGrad = ctx.createLinearGradient(vanishX - deckW / 2, 0, vanishX + deckW / 2, 0);
-      deckGrad.addColorStop(0, 'rgba(0, 240, 255, 0)');
-      deckGrad.addColorStop(0.25, 'rgba(0, 240, 255, 0.55)');
-      deckGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.7)');
-      deckGrad.addColorStop(0.75, 'rgba(245, 158, 11, 0.55)');
-      deckGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
-      ctx.fillStyle = deckGrad;
-      ctx.fillRect(vanishX - deckW / 2, horizonY - 1.5, deckW, 3);
+      if (deckGrad) {
+        ctx.fillStyle = deckGrad;
+        ctx.fillRect(vanishX - deckW / 2, horizonY - 1.5, deckW, 3);
+      }
 
-      // 3. Drifting Volumetric Arena Haze / Smoke Clouds (Additive)
+      // 3. Drifting Volumetric Arena Haze / Smoke Clouds (Pre-rendered offscreen sprites)
       ctx.globalCompositeOperation = 'lighter';
       for (const puff of hazePuffs) {
         puff.x += puff.vx * dt;
@@ -286,17 +357,17 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
         if (puff.x < -puff.r) puff.x = width + puff.r;
         if (puff.x > width + puff.r) puff.x = -puff.r;
 
-        const rgb = COLORS[puff.hue];
         const pulse = 0.8 + 0.2 * Math.sin(t * 1.1 + puff.phase);
-        const grad = ctx.createRadialGradient(puff.x, puff.y, 0, puff.x, puff.y, puff.r);
-        grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${puff.alpha * pulse})`);
-        grad.addColorStop(0.55, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${puff.alpha * 0.35 * pulse})`);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(puff.x, puff.y, puff.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = puff.alpha * pulse;
+        ctx.drawImage(
+          hazeSprites[puff.hue],
+          puff.x - puff.r,
+          puff.y - puff.r,
+          puff.r * 2,
+          puff.r * 2
+        );
       }
+      ctx.globalAlpha = 1;
 
       // 4. Sweeping Overhead Moving-Head & Laser Array Beams (Cyan, Purple, Amber)
       const beamLen = Math.max(width, height) * 1.15;
@@ -311,22 +382,12 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
       for (const em of overheadEmitters) {
         const rgb = COLORS[em.hue];
         const sweep = Math.sin(t * em.speed + em.phase) * em.amp;
-        // Multi-ray fan from each laser projector
         for (let ray = -2; ray <= 2; ray++) {
           const rayAngle = em.base + sweep + ray * 0.065 * (0.7 + 0.3 * Math.cos(t * 2.2 + em.phase));
           const rayAlpha = ray === 0 ? 0.95 : 0.62;
           drawLaserBeam(em.x, em.y, rayAngle, beamLen, 0.022, rgb, rayAlpha);
         }
-
-        // Bright projector aperture flare
-        const flare = ctx.createRadialGradient(em.x, em.y, 0, em.x, em.y, 26);
-        flare.addColorStop(0, 'rgba(255,255,255,0.95)');
-        flare.addColorStop(0.3, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.75)`);
-        flare.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = flare;
-        ctx.beginPath();
-        ctx.arc(em.x, em.y, 26, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.drawImage(flareSprites[em.hue], em.x - 26, em.y - 26, 52, 52);
       }
 
       // 5. Upstage Floor Laser Fans Sweeping Skyward (Cyan + Amber + Purple)
@@ -343,14 +404,7 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
           const angle = -Math.PI / 2 + fanTilt + k * 0.11;
           drawLaserBeam(em.x, em.y, angle, beamLen * 0.85, 0.016, rgb, k === 0 ? 0.88 : 0.52);
         }
-        const aperture = ctx.createRadialGradient(em.x, em.y, 0, em.x, em.y, 22);
-        aperture.addColorStop(0, 'rgba(255,255,255,0.9)');
-        aperture.addColorStop(0.35, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.7)`);
-        aperture.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = aperture;
-        ctx.beginPath();
-        ctx.arc(em.x, em.y, 22, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.drawImage(flareSprites[em.hue], em.x - 22, em.y - 22, 44, 44);
       }
 
       // 6. Floating Illuminated Haze Dust Particles
@@ -362,10 +416,8 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
         if (mote.x > width + 10) mote.x = -10;
 
         const twinkle = 0.55 + 0.45 * Math.sin(t * 3.1 + mote.phase);
-        ctx.fillStyle = `rgba(186, 230, 253, ${mote.alpha * twinkle})`;
-        ctx.beginPath();
-        ctx.arc(mote.x, mote.y, mote.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = `rgba(186, 230, 253, ${(mote.alpha * twinkle).toFixed(3)})`;
+        ctx.fillRect(mote.x - mote.size, mote.y - mote.size, mote.size * 2, mote.size * 2);
       }
 
       rafId = window.requestAnimationFrame(render);
@@ -457,12 +509,13 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onComplete
       <div className="fixed bottom-5 sm:bottom-8 left-1/2 -translate-x-1/2 z-20 w-[min(420px,84vw)] pointer-events-none">
         <div className="flex items-center justify-between text-[10px] font-mono-tabular uppercase tracking-widest text-slate-300/90 mb-1.5 px-0.5">
           <span className="text-cyan-300">Initializing 3D Arena Rig</span>
-          <span>{Math.round(progress)}%</span>
+          <span ref={progressLabelRef}>0%</span>
         </div>
         <div className="w-full h-1.5 rounded-full bg-white/10 border border-white/10 overflow-hidden backdrop-blur-sm">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-violet-500 to-amber-400 shadow-[0_0_12px_rgba(34,211,238,0.8)] transition-[width] duration-75 ease-linear"
-            style={{ width: `${progress}%` }}
+            ref={progressBarRef}
+            className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-violet-500 to-amber-400 shadow-[0_0_12px_rgba(34,211,238,0.8)]"
+            style={{ width: '0%' }}
           />
         </div>
       </div>

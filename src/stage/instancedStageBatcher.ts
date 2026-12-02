@@ -33,6 +33,8 @@ interface WorldCrowdPerson {
   wy: number;
   wz: number;
   worldYaw: number;
+  cosYaw: number;
+  sinYaw: number;
   scaleY: number;
   scaleXZ: number;
   phase: number;
@@ -459,11 +461,14 @@ export function createInstancedStageBatcher(scene: THREE.Scene): InstancedStageB
         const wx = b.gx + s.x * cosR + s.z * sinR;
         const wz = b.gz - s.x * sinR + s.z * cosR;
         const pIdx = nextPeople.length;
+        const personYaw = b.rotY + s.yaw;
         const person: WorldCrowdPerson = {
           wx,
           wy: b.gy,
           wz,
-          worldYaw: b.rotY + s.yaw,
+          worldYaw: personYaw,
+          cosYaw: Math.cos(personYaw),
+          sinYaw: Math.sin(personYaw),
           scaleY: s.scaleY,
           scaleXZ: s.scaleXZ,
           phase: s.phase,
@@ -530,14 +535,24 @@ export function createInstancedStageBatcher(scene: THREE.Scene): InstancedStageB
     armPhoneInst = makeInst(geos.armPhoneGeo, SHARED_CROWD_CLOTH_MAT, armPhoneList.length);
     phoneInst = makeInst(geos.phoneGeo, SHARED_CROWD_PHONE_MAT, armPhoneList.length);
 
-    // Apply per-instance streetwear, denim, sneaker, skin, and headwear tints
+    // Apply per-instance streetwear, denim, sneaker, skin, headwear tints & static grounded shoes/pants base matrices
     for (let i = 0; i < total; i++) {
       const p = crowdPeople[i];
       shoesInst?.setColorAt(i, _tmpColor.setHex(p.shoeColor));
       pantsInst?.setColorAt(i, _tmpColor.setHex(p.pantsColor));
       torsoInst?.setColorAt(i, _tmpColor.setHex(p.topColor));
       headInst?.setColorAt(i, _tmpColor.setHex(p.skinColor));
+
+      if (shoesInst) {
+        _pos.set(p.wx, p.wy, p.wz);
+        _euler.set(0, p.worldYaw, 0);
+        _quat.setFromEuler(_euler);
+        _scale.set(p.scaleXZ, p.scaleY, p.scaleXZ);
+        _mat4.compose(_pos, _quat, _scale);
+        shoesInst.setMatrixAt(i, _mat4);
+      }
     }
+    if (shoesInst) shoesInst.instanceMatrix.needsUpdate = true;
     if (shoesInst?.instanceColor) shoesInst.instanceColor.needsUpdate = true;
     if (pantsInst?.instanceColor) pantsInst.instanceColor.needsUpdate = true;
     if (torsoInst?.instanceColor) torsoInst.instanceColor.needsUpdate = true;
@@ -565,7 +580,21 @@ export function createInstancedStageBatcher(scene: THREE.Scene): InstancedStageB
     applyArmColor(armDownInst, armDownList);
     applyArmColor(armUpInst, armUpList);
     applyArmColor(armPhoneInst, armPhoneList);
+
+    crowdNeedsInitialPose = true;
+    lastCrowdAnimWall = -1;
+    if (swayZBuf.length < total) {
+      swayZBuf = new Float32Array(total);
+      bobYBuf = new Float32Array(total);
+      bassNodBuf = new Float32Array(total);
+    }
   };
+
+  let crowdNeedsInitialPose = true;
+  let lastCrowdAnimWall = -1;
+  let swayZBuf = new Float32Array(0);
+  let bobYBuf = new Float32Array(0);
+  let bassNodBuf = new Float32Array(0);
 
   return {
     syncBlocks(blocks: VoxelBlock[]) {
@@ -578,24 +607,36 @@ export function createInstancedStageBatcher(scene: THREE.Scene): InstancedStageB
       primaryColor: THREE.Color,
       secondaryColor: THREE.Color
     ) {
-      if (crowdPeople.length === 0 || !torsoInst || !headInst || !pantsInst || !shoesInst) return;
+      const total = crowdPeople.length;
+      if (total === 0 || !torsoInst || !headInst || !pantsInst || !shoesInst) return;
 
       updateSharedCrowdRimLight(consoleState, primaryColor, secondaryColor, wallNow);
 
-      // Base body transforms
-      for (let i = 0; i < crowdPeople.length; i++) {
+      // Throttle crowd skeleton updates cleanly (~30Hz when large crowd, ~12Hz when power OFF after initial pose)
+      const isDarkIdle = !consoleState.masterPower || consoleState.momentaryBlackoutHold;
+      const minStep = isDarkIdle ? 0.08 : total > 60 ? 0.033 : 0;
+      if (!crowdNeedsInitialPose && minStep > 0 && wallNow - lastCrowdAnimWall < minStep) {
+        return;
+      }
+      crowdNeedsInitialPose = false;
+      lastCrowdAnimWall = wallNow;
+
+      // Base body transforms (compute per-person sway/bob/nod once into scratch buffers)
+      for (let i = 0; i < total; i++) {
         const p = crowdPeople[i];
         const swayZ = Math.sin(wallNow * p.swaySpeed + p.phase) * 0.042;
         const bobY = Math.abs(Math.sin(wallNow * p.swaySpeed * 1.35 + p.phase)) * 0.026;
         const bassNod = Math.sin(wallNow * p.swaySpeed * 2.1 + p.phase) * 0.045;
+        swayZBuf[i] = swayZ;
+        bobYBuf[i] = bobY;
+        bassNodBuf[i] = bassNod;
 
-        // Grounded shoes & legs stay planted while upper torso/head groove
+        // Legs stay planted while upper torso/head groove
         _pos.set(p.wx, p.wy, p.wz);
         _euler.set(0, p.worldYaw, swayZ * 0.25);
         _quat.setFromEuler(_euler);
         _scale.set(p.scaleXZ, p.scaleY, p.scaleXZ);
         _mat4.compose(_pos, _quat, _scale);
-        shoesInst.setMatrixAt(i, _mat4);
         pantsInst.setMatrixAt(i, _mat4);
 
         _pos.set(p.wx, p.wy + bobY * 0.7, p.wz);
@@ -614,12 +655,10 @@ export function createInstancedStageBatcher(scene: THREE.Scene): InstancedStageB
       const updateHeadwear = (inst: THREE.InstancedMesh | null, indices: number[]) => {
         if (!inst) return;
         for (let k = 0; k < indices.length; k++) {
-          const p = crowdPeople[indices[k]];
-          const swayZ = Math.sin(wallNow * p.swaySpeed + p.phase) * 0.042;
-          const bobY = Math.abs(Math.sin(wallNow * p.swaySpeed * 1.35 + p.phase)) * 0.026;
-          const bassNod = Math.sin(wallNow * p.swaySpeed * 2.1 + p.phase) * 0.045;
-          _pos.set(p.wx, p.wy + bobY * 0.7, p.wz);
-          _euler.set(bassNod, p.worldYaw, swayZ * 0.9);
+          const pIdx = indices[k];
+          const p = crowdPeople[pIdx];
+          _pos.set(p.wx, p.wy + bobYBuf[pIdx] * 0.7, p.wz);
+          _euler.set(bassNodBuf[pIdx], p.worldYaw, swayZBuf[pIdx] * 0.9);
           _quat.setFromEuler(_euler);
           _scale.set(p.scaleXZ, p.scaleY, p.scaleXZ);
           _mat4.compose(_pos, _quat, _scale);
@@ -640,19 +679,18 @@ export function createInstancedStageBatcher(scene: THREE.Scene): InstancedStageB
         if (!inst) return;
         for (let k = 0; k < list.length; k++) {
           const meta = list[k];
-          const p = crowdPeople[meta.personIndex];
-          const swayZ = Math.sin(wallNow * p.swaySpeed + p.phase) * 0.042;
-          const bobY = Math.abs(Math.sin(wallNow * p.swaySpeed * 1.35 + p.phase)) * 0.026;
-          const pump = Math.sin(wallNow * (p.swaySpeed * 1.65) + p.armPhase);
+          const pIdx = meta.personIndex;
+          const p = crowdPeople[pIdx];
+          const swayZ = swayZBuf[pIdx];
+          const bobY = bobYBuf[pIdx];
 
           const localSideX = meta.sideSign * 0.215 * p.scaleXZ;
           const localSideZ = -0.01;
-          const cosY = Math.cos(p.worldYaw);
-          const sinY = Math.sin(p.worldYaw);
-          const armWx = p.wx + localSideX * cosY + localSideZ * sinY;
-          const armWz = p.wz - localSideX * sinY + localSideZ * cosY;
+          const armWx = p.wx + localSideX * p.cosYaw + localSideZ * p.sinYaw;
+          const armWz = p.wz - localSideX * p.sinYaw + localSideZ * p.cosYaw;
 
           if (meta.kind === 'up') {
+            const pump = Math.sin(wallNow * (p.swaySpeed * 1.65) + p.armPhase);
             _pos.set(armWx, p.wy + 1.37 * p.scaleY + bobY + pump * 0.045, armWz);
             _euler.set(
               -0.18 + pump * 0.14,
@@ -692,7 +730,6 @@ export function createInstancedStageBatcher(scene: THREE.Scene): InstancedStageB
       updateArms(armUpInst, armUpList);
       updateArms(armPhoneInst, armPhoneList, true);
 
-      shoesInst.instanceMatrix.needsUpdate = true;
       pantsInst.instanceMatrix.needsUpdate = true;
       torsoInst.instanceMatrix.needsUpdate = true;
       headInst.instanceMatrix.needsUpdate = true;

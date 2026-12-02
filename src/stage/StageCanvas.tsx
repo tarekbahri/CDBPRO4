@@ -501,6 +501,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   }, [blocks]);
 
   const syncBlocksFnRef = useRef<(() => void) | null>(null);
+  const syncVisualsFnRef = useRef<(() => void) | null>(null);
   const remapLedUvsFnRef = useRef<(() => void) | null>(null);
   const syncGhostShapeFnRef = useRef<(() => void) | null>(null);
   const resumeLoopFnRef = useRef<(() => void) | null>(null);
@@ -508,8 +509,11 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
 
   useEffect(() => {
     syncBlocksFnRef.current?.();
+  }, [blocks]);
+
+  useEffect(() => {
+    syncVisualsFnRef.current?.();
   }, [
-    blocks,
     mode,
     eraserMode,
     selectMode,
@@ -529,7 +533,8 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   }, [
     selectedBlockType,
     stageConfig,
-    ledConfig,
+    ledConfig.width,
+    ledConfig.height,
     trussConfig,
     buildRotY,
     buildPitchFlip,
@@ -574,7 +579,11 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     const width = Math.max(1, Math.round(initRect.width || container.clientWidth || window.innerWidth));
     const height = Math.max(1, Math.round(initRect.height || container.clientHeight || window.innerHeight));
 
-    const targetPixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    const isCompactViewport =
+      (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) ||
+      Math.min(width, height) < 768;
+    const maxAllowedDpr = isSoftwareGl ? 1 : isCompactViewport ? 1.15 : 1.35;
+    let activePixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxAllowedDpr);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -597,7 +606,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(targetPixelRatio);
+    renderer.setPixelRatio(activePixelRatio);
     renderer.setSize(width, height, false);
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
@@ -665,27 +674,21 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     const stageEnv = buildStageEnvironment(maxAniso);
     scene.add(stageEnv.group);
 
-    // Subtle architectural focal floor & truss reflection lights + dynamic stage bounce
-    const focalFloorBounce = new THREE.PointLight(0x00f0ff, 0, 26, 1.45);
-    focalFloorBounce.position.set(0, 0.85, 8.5);
+    // Subtle architectural truss reflection + unified stage/crowd/flame/LED bounce PointLights (lean count for fast PBR shading)
     const focalTrussBounce = new THREE.PointLight(0x1e5eff, 0, 36, 1.35);
     focalTrussBounce.position.set(0, 6.2, -1.4);
     const stageBounceHemi = new THREE.HemisphereLight(0x00f0ff, 0x04060a, 0);
-    // Stage-to-Crowd spill lights (0 intensity when blackout/power off so crowd stays pitch dark)
-    const crowdStageWash = new THREE.PointLight(0x00f0ff, 0, 38, 1.2);
+    // Stage-to-Crowd spill & blinder wash light (0 intensity when blackout/power off so crowd stays pitch dark)
+    const crowdStageWash = new THREE.PointLight(0x00f0ff, 0, 42, 1.18);
     crowdStageWash.position.set(0, 4.4, 1.8);
-    const crowdBlinderWash = new THREE.PointLight(0xffb454, 0, 42, 1.15);
-    crowdBlinderWash.position.set(0, 5.0, 2.4);
-    const flameWashLight = new THREE.PointLight(0xff7722, 0, 46, 1.1);
+    const flameWashLight = new THREE.PointLight(0xff7722, 0, 56, 1.05);
     flameWashLight.position.set(0, 3.6, 1.4);
     const ledWallBounce = new THREE.PointLight(0x00f0ff, 0, 34, 1.3);
     ledWallBounce.position.set(0, 3.8, -3.5);
     scene.add(
-      focalFloorBounce,
       focalTrussBounce,
       stageBounceHemi,
       crowdStageWash,
-      crowdBlinderWash,
       flameWashLight,
       ledWallBounce
     );
@@ -694,33 +697,54 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
 
     const ghost = createGhostPreviewGroup();
     const cachedPreviewBox = new THREE.Box3();
+    const unrotBoxCache = new Map<string, THREE.Box3>();
+
+    const getCachedUnrotBox = (): THREE.Box3 => {
+      const bType = selectedTypeRef.current;
+      const st = stageCfgRef.current;
+      const ld = ledCfgRef.current;
+      const tr = trussCfgRef.current;
+      const sig = `${bType}|${st.shape}|${st.scaleW}|${st.scaleH}|${ld.width}|${ld.height}|${tr.spanLength}|${tr.whiteCanopy ? 1 : 0}`;
+      let box = unrotBoxCache.get(sig);
+      if (!box) {
+        const tmp = createVoxelBlockInstance(
+          {
+            id: '__preview__',
+            type: bType,
+            gx: 0,
+            gy: 0,
+            gz: 0,
+            rotY: 0,
+            shape: st.shape,
+            scaleW: st.scaleW,
+            scaleH: st.scaleH,
+            ledW: ld.width,
+            ledH: ld.height,
+            trussLen: tr.spanLength,
+            whiteCanopy: tr.whiteCanopy,
+          },
+          glowTexture
+        );
+        box = new THREE.Box3();
+        computeSolidWorldBox(tmp.root, box);
+        tmp.dispose();
+        unrotBoxCache.set(sig, box);
+      }
+      _unrotatedPreviewBox.copy(box);
+      return _unrotatedPreviewBox;
+    };
 
     const computePreviewBounds = (): THREE.Box3 => {
-      const tmp = createVoxelBlockInstance(
-        {
-          id: '__preview__',
-          type: selectedTypeRef.current,
-          gx: 0,
-          gy: 0,
-          gz: 0,
-          rotY: 0,
-          shape: stageCfgRef.current.shape,
-          scaleW: stageCfgRef.current.scaleW,
-          scaleH: stageCfgRef.current.scaleH,
-          ledW: ledCfgRef.current.width,
-          ledH: ledCfgRef.current.height,
-          trussLen: trussCfgRef.current.spanLength,
-          whiteCanopy: trussCfgRef.current.whiteCanopy,
-        },
-        glowTexture
-      );
-      computeSolidWorldBox(tmp.root, _unrotatedPreviewBox);
+      const unrot = getCachedUnrotBox();
       const pitchRot = getPitchFlipAngles(buildPitchFlipRef.current);
-      tmp.root.rotation.order = 'YXZ';
-      tmp.root.rotation.set(pitchRot.rotX, buildRotYRef.current, pitchRot.rotZ);
-      computeSolidWorldBox(tmp.root, cachedPreviewBox);
-      tmp.dispose();
-      return _unrotatedPreviewBox;
+      computeRotatedPreviewBox(
+        unrot,
+        pitchRot.rotX,
+        buildRotYRef.current,
+        pitchRot.rotZ,
+        cachedPreviewBox
+      );
+      return unrot;
     };
 
     const initialUnrot = computePreviewBounds();
@@ -739,12 +763,13 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     if (!isSoftwareGl) {
       try {
         composer = new EffectComposer(renderer);
-        composer.setPixelRatio(targetPixelRatio);
+        composer.setPixelRatio(activePixelRatio);
         composer.setSize(width, height);
         composer.addPass(new RenderPass(scene, camera));
 
+        // Half-resolution bloom delivers identical soft stage glow at 1/4 the GPU fill-rate
         bloomPass = new UnrealBloomPass(
-          new THREE.Vector2(width, height),
+          new THREE.Vector2(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5))),
           consoleRef.current.bloomStrength,
           0.6,
           0.85
@@ -765,15 +790,39 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     scene.add(blocksGroup);
     const hitBoxesCache: THREE.Object3D[] = [];
 
-    const syncBlocks = () => {
-      const nextList = blocksRef.current;
-      const nextIds = new Set(nextList.map((b) => b.id));
+    const syncSelectionAndModeVisuals = () => {
       const inBuilder = modeRef.current === 'builder' && !displayPureRef.current;
       const inFxSetup = modeRef.current === 'fx_setup' && !displayPureRef.current;
       const selectedSet = selectedIdSetRef.current;
       const fxSelectedId = selectedFxIdRef.current;
-
       const activeChannel = activeFxChannelRef.current;
+
+      for (const [id, inst] of blockMap.entries()) {
+        if (inBuilder && selectedSet.has(id)) {
+          applyInstanceHighlight(inst, 'selected');
+        } else if (inFxSetup && fxSelectedId === id) {
+          applyInstanceHighlight(inst, 'fx_selected');
+        } else if (inFxSetup && activeChannel && isCalibratableType(inst.data.type)) {
+          const cal = resolveEffectiveCalibration(inst.data, consoleRef.current);
+          if (cal.dmxGroup === activeChannel) {
+            applyInstanceHighlight(inst, 'fx_channel', FX_CHANNEL_COLORS[cal.dmxGroup]);
+          } else {
+            applyInstanceHighlight(inst, 'none');
+          }
+        } else {
+          applyInstanceHighlight(inst, 'none');
+        }
+      }
+
+      stageEnv.setGridVisible(inBuilder);
+      if (!inBuilder || eraserModeRef.current || selectModeRef.current) {
+        ghost.group.visible = false;
+      }
+    };
+
+    const syncBlocks = () => {
+      const nextList = blocksRef.current;
+      const nextIds = new Set(nextList.map((b) => b.id));
 
       for (const [id, inst] of blockMap.entries()) {
         if (!nextIds.has(id)) {
@@ -794,20 +843,6 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
           inst.root.position.set(item.gx, item.gy, item.gz);
           inst.root.rotation.order = 'YXZ';
           inst.root.rotation.set(item.rotX ?? 0, item.rotY, item.rotZ ?? 0);
-        }
-        if (inBuilder && selectedSet.has(item.id)) {
-          applyInstanceHighlight(inst, 'selected');
-        } else if (inFxSetup && fxSelectedId === item.id) {
-          applyInstanceHighlight(inst, 'fx_selected');
-        } else if (inFxSetup && activeChannel && isCalibratableType(item.type)) {
-          const cal = resolveEffectiveCalibration(item, consoleRef.current);
-          if (cal.dmxGroup === activeChannel) {
-            applyInstanceHighlight(inst, 'fx_channel', FX_CHANNEL_COLORS[cal.dmxGroup]);
-          } else {
-            applyInstanceHighlight(inst, 'none');
-          }
-        } else {
-          applyInstanceHighlight(inst, 'none');
         }
       }
 
@@ -849,10 +884,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
       }
       arenaFx.setFlameCannonAnchors(placedFlameCannons);
 
-      stageEnv.setGridVisible(inBuilder);
-      if (!inBuilder || eraserModeRef.current || selectModeRef.current) {
-        ghost.group.visible = false;
-      }
+      syncSelectionAndModeVisuals();
     };
 
     const syncGhostShape = () => {
@@ -873,6 +905,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     };
 
     syncBlocksFnRef.current = syncBlocks;
+    syncVisualsFnRef.current = syncSelectionAndModeVisuals;
     remapLedUvsFnRef.current = () => {
       remapLedWallGroupUvs(blockMap.values(), ledCfgRef.current.mappingMode ?? 'unified');
     };
@@ -1498,6 +1531,23 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
       }
     };
 
+    let pendingHoverX = 0;
+    let pendingHoverY = 0;
+    let hoverRafId = 0;
+    const flushHover = () => {
+      hoverRafId = 0;
+      if (
+        isOrbiting ||
+        activePointers.size > 0 ||
+        multiTouchGesture ||
+        performance.now() < wheelPauseUntil
+      ) {
+        ghost.group.visible = false;
+        return;
+      }
+      updateHoverVisuals(pendingHoverX, pendingHoverY);
+    };
+
     const onPointerMove = (e: PointerEvent) => {
       if (
         isOrbiting ||
@@ -1509,7 +1559,11 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
         ghost.group.visible = false;
         return;
       }
-      updateHoverVisuals(e.clientX, e.clientY);
+      pendingHoverX = e.clientX;
+      pendingHoverY = e.clientY;
+      if (!hoverRafId) {
+        hoverRafId = window.requestAnimationFrame(flushHover);
+      }
     };
 
     const onWheel = () => {
@@ -1563,7 +1617,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
       composer?.setSize(w, h);
-      bloomPass?.resolution.set(w, h);
+      bloomPass?.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
     };
     const handleOrientationResize = () => {
       handleResize();
@@ -1594,6 +1648,18 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     let dropPunchTimer = 0;
     const shakeOffset = new THREE.Vector3();
     let shakeApplied = false;
+
+    const laserModelTotals = new Map<string, number>();
+    const laserModelCursor = new Map<string, number>();
+    const _blinderTint = new THREE.Color();
+
+    // Adaptive FPS guard: steps DPR / bloom down smoothly on lower-power devices when sustained <28fps
+    let prevPerfMs = performance.now();
+    let avgFrameMs = 16.7;
+    let slowStreak = 0;
+    let fastStreak = 0;
+    let dprDowngraded = false;
+    let adaptiveBloomBypass = false;
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as Partial<WebGL2RenderingContext> | null;
@@ -1629,6 +1695,38 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
         return;
       }
       loopRunning = true;
+
+      const nowPerfMs = performance.now();
+      const rawDeltaMs = nowPerfMs - prevPerfMs;
+      prevPerfMs = nowPerfMs;
+      if (rawDeltaMs > 0 && rawDeltaMs < 160) {
+        avgFrameMs = avgFrameMs * 0.9 + rawDeltaMs * 0.1;
+        if (avgFrameMs > 35) {
+          slowStreak++;
+          fastStreak = 0;
+          if (slowStreak > 45 && !dprDowngraded && !isSoftwareGl && activePixelRatio > 0.85) {
+            dprDowngraded = true;
+            slowStreak = 0;
+            activePixelRatio = Math.min(0.82, activePixelRatio * 0.72);
+            renderer.setPixelRatio(activePixelRatio);
+            composer?.setPixelRatio(activePixelRatio);
+            handleResize();
+          } else if (slowStreak > 60 && dprDowngraded && !adaptiveBloomBypass) {
+            adaptiveBloomBypass = true;
+            slowStreak = 0;
+          }
+        } else if (avgFrameMs < 20) {
+          slowStreak = 0;
+          fastStreak++;
+          if (fastStreak > 180 && adaptiveBloomBypass) {
+            adaptiveBloomBypass = false;
+            fastStreak = 0;
+          }
+        } else {
+          slowStreak = Math.max(0, slowStreak - 1);
+          fastStreak = 0;
+        }
+      }
 
       const delta = Math.min(0.05, clock.getDelta());
       const cState = liveConsolePropRef.current?.current ?? consoleRef.current;
@@ -1882,8 +1980,8 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
         _ledSecondary.set(ledBank.secondary);
       }
 
-      const laserModelTotals = new Map<string, number>();
-      const laserModelCursor = new Map<string, number>();
+      laserModelTotals.clear();
+      laserModelCursor.clear();
       let moverCount = 0;
       let blinderCount = 0;
       let pixelBarCount = 0;
@@ -2096,7 +2194,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
       const fxRes = arenaFx.update({
         delta,
         wallNow,
-        viewportHeight: renderer.domElement.height || height * targetPixelRatio,
+        viewportHeight: renderer.domElement.height || window.innerHeight * activePixelRatio,
         consoleState: effectiveConsoleState,
         fakeoutScale,
         stageLightColor: _lightPrimary,
@@ -2107,9 +2205,6 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
         scene.fog.density =
           0.0035 + effectiveConsoleState.hazeDensity * 0.0165 + fxRes.smokeDensityBoost;
       }
-
-      // Disabled laser floor bounce bleed so laserColor ONLY affects Laser Projectors
-      focalFloorBounce.intensity = 0;
 
       // Dynamic LED & Stage Light Bounce on overhead metallic trusses & crowd (low subtle intensity)
       if (activeOutput && effectiveConsoleState.masterDimmer > 0.01 && (lightsActive || ledActive)) {
@@ -2162,20 +2257,25 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
             ? 2.8
             : 0.0;
 
-        crowdStageWash.color.copy(_crowdPrimary);
-        crowdStageWash.position.set(cState.moverPanOffset * 4.5, 4.4, 1.8);
-        crowdStageWash.intensity =
-          (ledSpill + moverSpill) * effectiveConsoleState.masterDimmer * strobeGate * fakeoutScale;
-
         const hasBlinderWash =
           cState.manualBlinderHold ||
           ((blinderCount > 0 || hybridStrobeCount > 0) && cState.manualStrobeHold);
-        crowdBlinderWash.color.copy(_lightPrimary);
-        crowdBlinderWash.intensity = hasBlinderWash
+        const blinderIntensity = hasBlinderWash
           ? 16.0 * effectiveConsoleState.masterDimmer * strobeGate * fakeoutScale
           : blinderCount > 0
           ? 1.8 * effectiveConsoleState.masterDimmer * fakeoutScale
           : 0;
+        const baseCrowdWash =
+          (ledSpill + moverSpill) * effectiveConsoleState.masterDimmer * strobeGate * fakeoutScale;
+
+        crowdStageWash.color.copy(_crowdPrimary);
+        if (blinderIntensity > 0.01) {
+          _blinderTint.copy(_lightPrimary);
+          const blend = blinderIntensity / (baseCrowdWash + blinderIntensity);
+          crowdStageWash.color.lerp(_blinderTint, blend);
+        }
+        crowdStageWash.position.set(cState.moverPanOffset * 4.5, 4.4, 1.8);
+        crowdStageWash.intensity = baseCrowdWash + blinderIntensity;
 
         const flameJetActive = cState.flamesBurst && flameCount > 0;
         const cannonGlowActive = fxRes.flameCannonGlow > 0.02;
@@ -2197,7 +2297,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
           } else {
             flameWashLight.position.set(0, 4.2, 0.8);
           }
-          const cannonInt = fxRes.flameCannonGlow * 28.0;
+          const cannonInt = fxRes.flameCannonGlow * 38.0;
           const jetInt = flameJetActive ? Math.min(34, 14 + flameCount * 2.4) : 0;
           flameWashLight.intensity =
             Math.max(jetInt, cannonInt) *
@@ -2228,13 +2328,13 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
         }
       } else {
         crowdStageWash.intensity = 0;
-        crowdBlinderWash.intensity = 0;
         flameWashLight.intensity = 0;
         ledWallBounce.intensity = 0;
       }
 
       const inBuilderMode = modeRef.current === 'builder' && !displayPureRef.current;
       const useBloom =
+        !adaptiveBloomBypass &&
         !inBuilderMode &&
         !isSoftwareGl &&
         composer !== null &&
@@ -2284,6 +2384,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     const startLoop = () => {
       if (disposed || loopRunning || pausedRef.current) return;
       clock.getDelta();
+      prevPerfMs = performance.now();
       if (isSoftwareGl) {
         tick();
       } else {
@@ -2297,10 +2398,13 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
+      cancelAnimationFrame(hoverRafId);
       clearTimeout(frameId);
+      unrotBoxCache.clear();
       for (const tid of orientTimers) window.clearTimeout(tid);
       resizeObserver.disconnect();
       resizeFnRef.current = null;
+      syncVisualsFnRef.current = null;
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleOrientationResize);
       document.removeEventListener('fullscreenchange', handleOrientationResize);

@@ -54,6 +54,21 @@ export class AudioEngine {
   private snarePulse = 0;
   private snareSnapStep = 0;
 
+  private metricsSnapshot: AudioMetrics = {
+    bass: 0,
+    mid: 0,
+    high: 0,
+    energy: 0,
+    beatPulse: 0,
+    kickPulse: 0,
+    snarePulse: 0,
+    kickLift: 0,
+    snareDip: 0,
+    kickHit: false,
+    snareHit: false,
+    snareSnapStep: 0,
+  };
+
   private ensureContext() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -402,20 +417,20 @@ export class AudioEngine {
       this.kickAvg *= decay;
       this.snareAvg *= decay;
       this.snareSnapAvg *= decay;
-      return {
-        bass: this.smoothBass,
-        mid: this.smoothMid,
-        high: this.smoothHigh,
-        energy: 0,
-        beatPulse: this.beatPulse,
-        kickPulse: this.kickPulse,
-        snarePulse: this.snarePulse,
-        kickLift: this.kickPulse,
-        snareDip: this.snarePulse,
-        kickHit: false,
-        snareHit: false,
-        snareSnapStep: this.snareSnapStep,
-      };
+      const out = this.metricsSnapshot;
+      out.bass = this.smoothBass;
+      out.mid = this.smoothMid;
+      out.high = this.smoothHigh;
+      out.energy = 0;
+      out.beatPulse = this.beatPulse;
+      out.kickPulse = this.kickPulse;
+      out.snarePulse = this.snarePulse;
+      out.kickLift = this.kickPulse;
+      out.snareDip = this.snarePulse;
+      out.kickHit = false;
+      out.snareHit = false;
+      out.snareSnapStep = this.snareSnapStep;
+      return out;
     }
 
     this.analyser.getByteFrequencyData(this.freqData);
@@ -491,20 +506,20 @@ export class AudioEngine {
     this.beatPulse = Math.max(this.kickPulse, this.snarePulse * 0.85);
     const energy = this.smoothBass * 0.5 + this.smoothMid * 0.3 + this.smoothHigh * 0.2;
 
-    return {
-      bass: this.smoothBass,
-      mid: this.smoothMid,
-      high: this.smoothHigh,
-      energy,
-      beatPulse: this.beatPulse,
-      kickPulse: this.kickPulse,
-      snarePulse: this.snarePulse,
-      kickLift: this.kickPulse,
-      snareDip: this.snarePulse,
-      kickHit,
-      snareHit,
-      snareSnapStep: this.snareSnapStep,
-    };
+    const out = this.metricsSnapshot;
+    out.bass = this.smoothBass;
+    out.mid = this.smoothMid;
+    out.high = this.smoothHigh;
+    out.energy = energy;
+    out.beatPulse = this.beatPulse;
+    out.kickPulse = this.kickPulse;
+    out.snarePulse = this.snarePulse;
+    out.kickLift = this.kickPulse;
+    out.snareDip = this.snarePulse;
+    out.kickHit = kickHit;
+    out.snareHit = snareHit;
+    out.snareSnapStep = this.snareSnapStep;
+    return out;
   }
 
   public dispose() {

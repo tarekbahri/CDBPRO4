@@ -27,6 +27,7 @@ const _colWarm = new THREE.Color(0xffb85c);
 const _mat4 = new THREE.Matrix4();
 const _pos = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
+const _euler = new THREE.Euler();
 const _scale = new THREE.Vector3();
 
 function attachStandardHitbox(
@@ -362,6 +363,8 @@ export function buildPixelBarFixture(
   );
   disposables.push(hitMat, wireMat);
 
+  let wasPixelBarActive = true;
+
   return {
     data,
     root,
@@ -376,14 +379,18 @@ export function buildPixelBarFixture(
     update(time, _d, cs, audio, lightPrimary, lightSecondary, idx) {
       const { active, dim, cal } = getLightingFixtureActive(data, cs);
       if (!active) {
-        for (let i = 0; i < pxCount; i++) {
-          pxInst.setColorAt(i, _colA.setHex(0x0a0d14));
+        if (wasPixelBarActive) {
+          wasPixelBarActive = false;
+          for (let i = 0; i < pxCount; i++) {
+            pxInst.setColorAt(i, _colA.setHex(0x0a0d14));
+          }
+          if (pxInst.instanceColor) pxInst.instanceColor.needsUpdate = true;
+          if (beamInst) beamInst.visible = false;
+          flare.visible = false;
         }
-        if (pxInst.instanceColor) pxInst.instanceColor.needsUpdate = true;
-        if (beamInst) beamInst.visible = false;
-        flare.visible = false;
         return;
       }
+      wasPixelBarActive = true;
 
       const speed = 0.7 + cs.movementSpeed * 3.8;
       const madrixBoost = cs.madrixActive ? 1.45 : 1.0;
@@ -454,7 +461,8 @@ export function buildPixelBarFixture(
             _pos.set((u - 0.5) * (spec.width * 0.88), 0, spec.depth / 2 + 0.03);
           }
           const fanYaw = (u - 0.5) * (spec.isStrikeArray ? 0.35 : 0.28) * spreadMul;
-          _quat.setFromEuler(new THREE.Euler(Math.PI / 2, 0, -fanYaw, 'YXZ'));
+          _euler.set(Math.PI / 2, 0, -fanYaw, 'YXZ');
+          _quat.setFromEuler(_euler);
           _scale.set(thickness, spec.beamLength, thickness);
           _mat4.compose(_pos, _quat, _scale);
           beamInst.setMatrixAt(i, _mat4);
@@ -704,6 +712,8 @@ export function buildHybridStrobeFixture(
   );
   disposables.push(hitMat, wireMat);
 
+  let wasStrobeActive = true;
+
   return {
     data,
     root,
@@ -718,13 +728,18 @@ export function buildHybridStrobeFixture(
     update(time, _d, cs, audio, lightPrimary, lightSecondary, idx) {
       const { active, dim, cal } = getLightingFixtureActive(data, cs);
       if (!active) {
-        tubeMat.color.setHex(0x0f172a);
-        for (let i = 0; i < cells; i++) cellInst.setColorAt(i, _colA.setHex(0x0a0d14));
-        if (cellInst.instanceColor) cellInst.instanceColor.needsUpdate = true;
-        if (beamInst) beamInst.visible = false;
-        flare.visible = false;
+        if (wasStrobeActive) {
+          wasStrobeActive = false;
+          tubeMat.color.setHex(0x0f172a);
+          _colA.setHex(0x0a0d14);
+          for (let i = 0; i < cells; i++) cellInst.setColorAt(i, _colA);
+          if (cellInst.instanceColor) cellInst.instanceColor.needsUpdate = true;
+          if (beamInst) beamInst.visible = false;
+          flare.visible = false;
+        }
         return;
       }
+      wasStrobeActive = true;
 
       const wallNow = performance.now() * 0.001;
       const speed = 0.8 + cs.movementSpeed * 4.2;
@@ -801,7 +816,8 @@ export function buildHybridStrobeFixture(
         if (beamInst && beamColorArr && beamIntArr) {
           _pos.set((u - 0.5) * (spec.width * 0.88), 0, spec.depth / 2 + 0.03);
           const fanYaw = (u - 0.5) * 0.3 * spreadMul;
-          _quat.setFromEuler(new THREE.Euler(Math.PI / 2, 0, -fanYaw, 'YXZ'));
+          _euler.set(Math.PI / 2, 0, -fanYaw, 'YXZ');
+          _quat.setFromEuler(_euler);
           _scale.set(thickness, spec.beamLength, thickness);
           _mat4.compose(_pos, _quat, _scale);
           beamInst.setMatrixAt(i, _mat4);
@@ -886,6 +902,7 @@ export function buildKineticSystemFixture(
       wireMat
     );
 
+    let wasMadrixActive = true;
     return {
       data,
       root,
@@ -899,16 +916,25 @@ export function buildKineticSystemFixture(
       },
       update(time, _d, cs) {
         const active = cs.masterPower && !cs.momentaryBlackoutHold;
-        oledMat.color.setHex(active ? 0x10b981 : 0x052e16);
-        for (let i = 0; i < LED_COUNT; i++) {
-          if (!active) {
-            ledInst.setColorAt(i, _colA.setHex(0x052e16));
-          } else {
-            const hue = (((time * 0.6 + i / LED_COUNT) % 1) + 1) % 1;
-            const pulse = 0.45 + 0.55 * Math.sin(time * 8.0 - i * 0.7);
-            _colA.setHSL(hue, 0.95, 0.55).multiplyScalar(0.7 + pulse * 0.9);
-            ledInst.setColorAt(i, _colA);
+        if (!active) {
+          if (wasMadrixActive) {
+            wasMadrixActive = false;
+            oledMat.color.setHex(0x052e16);
+            _colA.setHex(0x052e16);
+            for (let i = 0; i < LED_COUNT; i++) {
+              ledInst.setColorAt(i, _colA);
+            }
+            if (ledInst.instanceColor) ledInst.instanceColor.needsUpdate = true;
           }
+          return;
+        }
+        wasMadrixActive = true;
+        oledMat.color.setHex(0x10b981);
+        for (let i = 0; i < LED_COUNT; i++) {
+          const hue = (((time * 0.6 + i / LED_COUNT) % 1) + 1) % 1;
+          const pulse = 0.45 + 0.55 * Math.sin(time * 8.0 - i * 0.7);
+          _colA.setHSL(hue, 0.95, 0.55).multiplyScalar(0.7 + pulse * 0.9);
+          ledInst.setColorAt(i, _colA);
         }
         if (ledInst.instanceColor) ledInst.instanceColor.needsUpdate = true;
       },
