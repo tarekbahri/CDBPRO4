@@ -5,6 +5,7 @@ import { CameraBar } from './components/CameraBar';
 import { CinemaPathPanel } from './components/CinemaPathPanel';
 import { DualScreenModal } from './components/DualScreenModal';
 import { FxRigSetupOverlay } from './components/FxRigSetupOverlay';
+import { IntroSplashScreen } from './components/IntroSplashScreen';
 import { LiveConsoleDeck } from './components/LiveConsoleDeck';
 import {
   ProjectManagerModal,
@@ -90,6 +91,7 @@ import {
 } from './types/stage';
 
 export default function App() {
+  const [showIntro, setShowIntro] = useState<boolean>(true);
   const [mode, setMode] = useState<AppMode>('builder');
   const [blocks, setBlocks] = useState<VoxelBlock[]>([]);
   const [undoStack, setUndoStack] = useState<VoxelBlock[][]>([]);
@@ -105,6 +107,7 @@ export default function App() {
     height: 2,
     useMedia: false,
     videoPlaying: true,
+    mappingMode: 'unified',
   });
   const [trussConfig, setTrussConfig] = useState<TrussConfig>({
     subType: 'truss_vertical',
@@ -2462,14 +2465,16 @@ export default function App() {
             )
           ) : (
             <>
-              <CameraBar
-                activePreset={activeCamPreset}
-                onSelectPreset={handleSelectCameraPreset}
-                showCinemaOrbit={true}
-                cinemaOrbit={consoleState.cinemaOrbit}
-                onToggleCinemaOrbit={handleToggleCinemaOrbit}
-                onOpenCamPathSetup={() => setCamPathModalOpen(true)}
-              />
+              {mode !== 'builder' && (
+                <CameraBar
+                  activePreset={activeCamPreset}
+                  onSelectPreset={handleSelectCameraPreset}
+                  showCinemaOrbit={true}
+                  cinemaOrbit={consoleState.cinemaOrbit}
+                  onToggleCinemaOrbit={handleToggleCinemaOrbit}
+                  onOpenCamPathSetup={() => setCamPathModalOpen(true)}
+                />
+              )}
 
               {mode === 'builder' && (
                 <BuilderOverlay
@@ -2516,6 +2521,17 @@ export default function App() {
                   onSaveStage={handleOpenSaveProject}
                   onLoadStage={handleOpenLoadProject}
                   onOpenStageSets={() => setStageSetsModalOpen(true)}
+                  cameraBarNode={
+                    <CameraBar
+                      embedded
+                      activePreset={activeCamPreset}
+                      onSelectPreset={handleSelectCameraPreset}
+                      showCinemaOrbit={true}
+                      cinemaOrbit={consoleState.cinemaOrbit}
+                      onToggleCinemaOrbit={handleToggleCinemaOrbit}
+                      onOpenCamPathSetup={() => setCamPathModalOpen(true)}
+                    />
+                  }
                 />
               )}
 
@@ -2621,6 +2637,8 @@ export default function App() {
         onStopFlight={handleStopCinemaFlight}
         onClose={() => setCamPathModalOpen(false)}
       />
+
+      {showIntro && <IntroSplashScreen onComplete={() => setShowIntro(false)} />}
     </div>
   );
 }

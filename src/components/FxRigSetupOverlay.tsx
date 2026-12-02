@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Film, Pause, Play, RotateCcw, Type, Upload } from 'lucide-react';
+import { Film, Monitor, Pause, Play, RotateCcw, Type, Upload } from 'lucide-react';
 import {
   CATALOG_ITEMS,
   createDefaultCalibration,
@@ -193,6 +193,7 @@ export const FxRigSetupOverlay: React.FC<FxRigSetupOverlayProps> = ({
     activeGearType === 'led_wall' ||
     activeGearType === 'kvant_logolas';
   const isVideoPlaying = ledConfig.videoPlaying ?? true;
+  const isUnifiedWall = (ledConfig.mappingMode ?? 'unified') === 'unified';
 
   return (
     <>
@@ -332,6 +333,26 @@ export const FxRigSetupOverlay: React.FC<FxRigSetupOverlayProps> = ({
                   <span>{ledConfig.useMedia ? 'Video ON' : 'Pattern ON'}</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeLedConfig({
+                    mappingMode: isUnifiedWall ? 'per_panel' : 'unified',
+                  })
+                }
+                title="Unified Giant Wall maps one seamless video/pattern across all LED panels; Repeat Per Panel clones it on each individual panel"
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+                  isUnifiedWall
+                    ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-100'
+                    : 'bg-amber-500/20 border-amber-400/60 text-amber-100'
+                }`}
+              >
+                <Monitor className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  Screen Mode: {isUnifiedWall ? 'Unified Giant Wall' : 'Repeat Per Panel'}
+                </span>
+              </button>
             </div>
 
             <label className="flex items-center gap-2 bg-black/50 border border-amber-400/35 rounded-lg px-2.5 py-1">

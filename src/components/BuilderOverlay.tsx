@@ -125,6 +125,7 @@ interface BuilderOverlayProps {
   onSaveStage: () => void;
   onLoadStage: () => void;
   onOpenStageSets: () => void;
+  cameraBarNode?: React.ReactNode;
 }
 
 const CATEGORIES: Array<'All' | BuilderCategory> = [
@@ -379,6 +380,7 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
   onSaveStage,
   onLoadStage,
   onOpenStageSets,
+  cameraBarNode,
 }) => {
   const [activeCategory, setActiveCategory] = useState<'All' | BuilderCategory>('All');
   const [activeSubGroup, setActiveSubGroup] = useState<string>('All');
@@ -446,42 +448,42 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
         className="hidden"
       />
 
-      {/* Top-Left Touch Action Controls */}
-      <div className="absolute top-2.5 left-2.5 z-20 flex flex-wrap items-center gap-1.5 max-w-[calc(100vw-20px)] lg:max-w-[calc(100vw-590px)]">
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 shadow-xl">
+      {/* Compact Single-Line Secondary Builder + Camera Toolbar (No Wrap, Horizontal Scroll on Mobile) */}
+      <div className="absolute top-1.5 left-1.5 right-1.5 z-20 flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto">
+        <div className="flex flex-nowrap items-center gap-0.5 p-0.5 rounded-lg bg-black/65 backdrop-blur-md border border-white/15 shadow-xl shrink-0 h-8">
           <button
             type="button"
             onClick={onOpenStageSets}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-xs font-bold text-cyan-100 cursor-pointer min-h-[34px] whitespace-nowrap transition-colors"
+            className="flex items-center gap-1 px-2 h-7 rounded-md bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-[11px] font-bold text-cyan-100 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             title="Load 4 Pro Pre-Built Concert Stage Templates or Empty Arena"
           >
-            <Landmark className="w-3.5 h-3.5 text-cyan-300" />
+            <Landmark className="w-3 h-3 text-cyan-300 shrink-0" />
             <span>Stage Sets</span>
           </button>
 
           <button
             type="button"
             onClick={onRotate45}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-md bg-white/8 hover:bg-cyan-500/25 border border-white/10 text-xs font-semibold text-slate-100 cursor-pointer min-h-[34px] whitespace-nowrap"
+            className="flex items-center gap-1 px-2 h-7 rounded-md bg-white/8 hover:bg-cyan-500/25 border border-white/10 text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
             title="Rotate placement horizontally in 45° steps (0°, 45°, 90°, 135°, 180°...)"
           >
-            <RotateCw className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="hidden sm:inline">Yaw 45°</span>
+            <RotateCw className="w-3 h-3 text-cyan-400 shrink-0" />
+            <span>Yaw</span>
             <span className="font-mono-tabular text-cyan-300">{deg}°</span>
           </button>
 
           <button
             type="button"
             onClick={onCyclePitchFlip}
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-md border text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1 px-2 h-7 rounded-md border text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
               buildPitchFlip !== 'upright'
                 ? 'bg-fuchsia-500/25 border-fuchsia-400/60 text-fuchsia-100'
                 : 'bg-white/8 hover:bg-fuchsia-500/20 border-white/10 text-slate-100'
             }`}
             title={pitchMeta.title}
           >
-            <ArrowUpDown className="w-3.5 h-3.5 text-fuchsia-300" />
-            <span className="hidden sm:inline">Pitch / Flip</span>
+            <ArrowUpDown className="w-3 h-3 text-fuchsia-300 shrink-0" />
+            <span>Pitch/Flip</span>
             <span className="font-mono-tabular text-fuchsia-200">{pitchMeta.shortLabel}</span>
           </button>
 
@@ -489,93 +491,91 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
             type="button"
             onClick={onUndo}
             disabled={!canUndo}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-md bg-white/8 hover:bg-white/18 disabled:opacity-35 border border-white/10 text-xs font-semibold text-slate-100 cursor-pointer min-h-[34px] whitespace-nowrap"
+            className="flex items-center gap-1 px-1.5 h-7 rounded-md bg-white/8 hover:bg-white/18 disabled:opacity-35 border border-white/10 text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
             title="Undo (Ctrl+Z)"
           >
-            <Undo2 className="w-3.5 h-3.5 text-sky-300" />
-            <span className="hidden lg:inline">Undo</span>
+            <Undo2 className="w-3 h-3 text-sky-300 shrink-0" />
+            <span>Undo</span>
           </button>
 
           <button
             type="button"
             onClick={onRedo}
             disabled={!canRedo}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-md bg-white/8 hover:bg-white/18 disabled:opacity-35 border border-white/10 text-xs font-semibold text-slate-100 cursor-pointer min-h-[34px] whitespace-nowrap"
+            className="flex items-center gap-1 px-1.5 h-7 rounded-md bg-white/8 hover:bg-white/18 disabled:opacity-35 border border-white/10 text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
             title="Redo (Ctrl+Y)"
           >
-            <Redo2 className="w-3.5 h-3.5 text-sky-300" />
-            <span className="hidden lg:inline">Redo</span>
+            <Redo2 className="w-3 h-3 text-sky-300 shrink-0" />
+            <span>Redo</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleEraser}
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-md border text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1 px-2 h-7 rounded-md border text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
               eraserMode
                 ? 'bg-rose-600/90 border-rose-400 text-white'
                 : 'bg-white/8 border-white/10 text-slate-200 hover:bg-rose-500/20'
             }`}
             title="Tap placed blocks to delete"
           >
-            <Eraser className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{eraserMode ? 'Erasing' : 'Erase'}</span>
+            <Eraser className="w-3 h-3 shrink-0" />
+            <span>{eraserMode ? 'Erasing' : 'Erase'}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleSelectMode}
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-md border text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1 px-2 h-7 rounded-md border text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
               selectMode
                 ? 'bg-cyan-500/90 border-cyan-300 text-slate-950 shadow-sm'
                 : 'bg-white/8 border-white/10 text-slate-200 hover:bg-cyan-500/20'
             }`}
             title="Multi-Select Mode: tap placed objects to select and move as a group"
           >
-            <CheckSquare className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">
-              {selectMode ? 'Selecting' : 'Select'}
-            </span>
+            <CheckSquare className="w-3 h-3 shrink-0" />
+            <span>{selectMode ? 'Selecting' : 'Select'}</span>
           </button>
 
           <button
             type="button"
             onClick={onClearAll}
             disabled={blockCount === 0}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-md bg-white/8 hover:bg-rose-500/25 disabled:opacity-35 border border-white/10 text-xs font-medium text-slate-200 cursor-pointer min-h-[34px] whitespace-nowrap"
+            className="flex items-center gap-1 px-1.5 h-7 rounded-md bg-white/8 hover:bg-rose-500/25 disabled:opacity-35 border border-white/10 text-[11px] font-medium text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
             title="Clear all blocks"
           >
-            <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+            <Trash2 className="w-3 h-3 text-rose-400 shrink-0" />
             <span className="hidden xl:inline">Clear</span>
           </button>
 
-          <div className="w-px h-5 bg-white/15 mx-0.5" />
+          <div className="w-px h-4 bg-white/15 mx-0.5 shrink-0" />
 
           <button
             type="button"
             onClick={onSaveStage}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-md bg-white/8 hover:bg-emerald-500/25 border border-white/10 text-xs font-medium text-slate-200 cursor-pointer min-h-[34px] whitespace-nowrap"
+            className="flex items-center gap-1 px-1.5 h-7 rounded-md bg-white/8 hover:bg-emerald-500/25 border border-white/10 text-[11px] font-medium text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
             title="Save stage layout"
           >
-            <Save className="w-3.5 h-3.5 text-emerald-400" />
+            <Save className="w-3 h-3 text-emerald-400 shrink-0" />
             <span className="hidden xl:inline">Save</span>
           </button>
 
           <button
             type="button"
             onClick={onLoadStage}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-md bg-white/8 hover:bg-amber-500/25 border border-white/10 text-xs font-medium text-slate-200 cursor-pointer min-h-[34px] whitespace-nowrap"
+            className="flex items-center gap-1 px-1.5 h-7 rounded-md bg-white/8 hover:bg-amber-500/25 border border-white/10 text-[11px] font-medium text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
             title="Load saved stage or pro stage templates"
           >
-            <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+            <FolderOpen className="w-3 h-3 text-amber-400 shrink-0" />
             <span className="hidden xl:inline">Load</span>
           </button>
 
-          <div className="w-px h-5 bg-white/15 mx-0.5" />
+          <div className="w-px h-4 bg-white/15 mx-0.5 shrink-0" />
 
           <button
             type="button"
             onClick={onToggleWorkLight}
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-md border text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1 px-1.5 h-7 rounded-md border text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
               masterPower
                 ? 'bg-white/5 border-white/10 text-slate-400'
                 : workLightEnabled
@@ -585,7 +585,7 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
             title="Toggle Builder Work-Light (auto-off when POWER ON or in Console)"
           >
             <Lightbulb
-              className={`w-3.5 h-3.5 ${
+              className={`w-3 h-3 shrink-0 ${
                 workLightEnabled && !masterPower ? 'text-amber-300' : 'text-slate-400'
               }`}
             />
@@ -597,7 +597,7 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
           <button
             type="button"
             onClick={onToggleSmartSnap}
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-md border text-xs font-semibold cursor-pointer min-h-[34px] whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1 px-2 h-7 rounded-md border text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
               smartSnapEnabled
                 ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
                 : 'bg-white/8 border-white/10 text-slate-300 hover:bg-white/15'
@@ -605,7 +605,7 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
             title="Magnetic End-Point Snap for Trusses (ON by default)"
           >
             <Magnet
-              className={`w-3.5 h-3.5 ${
+              className={`w-3 h-3 shrink-0 ${
                 smartSnapEnabled ? 'text-emerald-300' : 'text-slate-400'
               }`}
             />
@@ -613,14 +613,18 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
           </button>
         </div>
 
-        {/* Select Mode Helper Pills (Select All / Deselect) */}
+        {cameraBarNode}
+      </div>
+
+      {/* Slim Floating Status & Select Helper Strip (below secondary toolbar, zero overlap) */}
+      <div className="absolute top-11 left-1.5 z-20 flex items-center gap-1.5 pointer-events-none">
         {selectMode && (
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-black/65 backdrop-blur-md border border-cyan-400/35 shadow-xl">
+          <div className="pointer-events-auto flex items-center gap-1 p-0.5 rounded-md bg-black/70 backdrop-blur-md border border-cyan-400/35 shadow-xl">
             <button
               type="button"
               onClick={onSelectAll}
               disabled={blockCount === 0}
-              className="px-2 py-1 rounded-md bg-cyan-500/25 hover:bg-cyan-500/40 disabled:opacity-35 border border-cyan-300/40 text-[11px] font-semibold text-cyan-100 cursor-pointer whitespace-nowrap"
+              className="px-2 py-0.5 rounded bg-cyan-500/25 hover:bg-cyan-500/40 disabled:opacity-35 border border-cyan-300/40 text-[10px] font-semibold text-cyan-100 cursor-pointer whitespace-nowrap"
             >
               Select All
             </button>
@@ -628,14 +632,14 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
               type="button"
               onClick={onDeselectAll}
               disabled={selectedCount === 0}
-              className="px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 disabled:opacity-35 border border-white/15 text-[11px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
+              className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 disabled:opacity-35 border border-white/15 text-[10px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
             >
               Deselect
             </button>
           </div>
         )}
 
-        <div className="px-2 py-1 rounded-lg bg-black/50 backdrop-blur-md border border-white/10 text-[10px] text-slate-300 font-mono-tabular">
+        <div className="px-2 py-0.5 rounded-md bg-black/50 backdrop-blur-md border border-white/10 text-[10px] text-slate-300 font-mono-tabular whitespace-nowrap">
           {statusMessage
             ? statusMessage
             : eraserMode
@@ -646,11 +650,11 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
         </div>
       </div>
 
-      {/* Compact Slim Vertical Left Sidebar (~74px wide, translucent) */}
+      {/* Slim Vertical Left Sidebar (w-14 on mobile, w-16 on sm+, translucent) */}
       {showLeftRail && (
         <aside
           aria-label="Fixture Sub-Options"
-          className="fixed left-2 top-1/2 -translate-y-1/2 z-20 w-[74px] max-h-[64vh] overflow-y-auto bg-black/60 backdrop-blur-md border border-white/15 rounded-xl p-1 flex flex-col items-stretch gap-1 shadow-2xl console-scroll"
+          className="fixed left-1.5 top-1/2 -translate-y-1/2 z-20 w-14 sm:w-16 max-h-[56dvh] overflow-y-auto bg-black/65 backdrop-blur-md border border-white/15 rounded-xl p-1 flex flex-col items-stretch gap-0.5 shadow-2xl no-scrollbar"
         >
           {/* Truss Sub-Options */}
           {showTrussSub && (
@@ -1074,11 +1078,11 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
         </aside>
       )}
 
-      {/* Collapsible Library Browser + Slim Bottom Hotbar */}
-      <div className="fixed bottom-2 left-1/2 -translate-x-1/2 z-20 w-[min(940px,96vw)] flex flex-col items-center gap-1 pointer-events-none">
+      {/* Compact Collapsible Library Browser + Slim Bottom Asset Catalog Dock */}
+      <div className="fixed bottom-1.5 left-1/2 -translate-x-1/2 z-20 w-[min(940px,97vw)] flex flex-col items-center gap-1 pointer-events-none safe-area-bottom">
         {/* Expanded Categorized Gear Grid Drawer */}
         {libraryExpanded && (
-          <div className="pointer-events-auto w-full max-h-[38dvh] bg-black/80 backdrop-blur-md border border-cyan-400/30 rounded-xl p-2 shadow-2xl flex flex-col gap-1.5">
+          <div className="pointer-events-auto w-full max-h-[34dvh] bg-black/85 backdrop-blur-md border border-cyan-400/30 rounded-xl p-2 shadow-2xl flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-1 min-w-0 bg-white/6 border border-white/15 rounded-lg px-2 py-1">
                 <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -1159,13 +1163,13 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
 
         {/* Sub-Group Brand / Fixture Type Tabs (when Pro Lasers, Lighting & FX, or Control Hubs selected) */}
         {subGroupsForCategory.length > 0 && (
-          <div className="pointer-events-auto flex items-center gap-0.5 p-0.5 rounded-lg bg-black/65 backdrop-blur-md border border-cyan-400/25 overflow-x-auto max-w-full">
+          <div className="pointer-events-auto flex items-center gap-0.5 p-0.5 rounded-md bg-black/65 backdrop-blur-md border border-cyan-400/25 overflow-x-auto no-scrollbar max-w-full">
             {subGroupsForCategory.map((sub) => (
               <button
                 key={sub}
                 type="button"
                 onClick={() => setActiveSubGroup(sub)}
-                className={`px-2 py-0.5 rounded text-[9.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                className={`px-2 py-0.5 rounded text-[9.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   activeSubGroup === sub
                     ? 'bg-violet-500 text-white'
                     : 'text-slate-300 hover:text-white hover:bg-white/10'
@@ -1178,12 +1182,12 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
         )}
 
         {/* Primary Category Tabs + Expand Library Button */}
-        <div className="pointer-events-auto flex items-center gap-0.5 p-0.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 overflow-x-auto max-w-full">
+        <div className="pointer-events-auto flex items-center gap-0.5 p-0.5 rounded-md bg-black/65 backdrop-blur-md border border-white/10 overflow-x-auto no-scrollbar max-w-full">
           <button
             type="button"
             onClick={() => setLibraryExpanded((v) => !v)}
             title="Expand / Collapse Categorized Equipment Library"
-            className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap cursor-pointer flex items-center gap-1 transition-colors ${
+            className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1 transition-colors ${
               libraryExpanded
                 ? 'bg-amber-400 text-slate-950'
                 : 'bg-white/10 text-cyan-200 hover:bg-white/20'
@@ -1201,7 +1205,7 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
                 setActiveCategory(cat);
                 setActiveSubGroup('All');
               }}
-              className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+              className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 activeCategory === cat
                   ? 'bg-cyan-500 text-slate-950'
                   : 'text-slate-300 hover:text-white hover:bg-white/8'
@@ -1214,7 +1218,7 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
 
         <div
           aria-label="Pro Concert Gear Hotbar"
-          className="pointer-events-auto w-full h-14 bg-black/60 backdrop-blur-md border border-white/15 rounded-xl px-1.5 shadow-2xl overflow-x-auto console-scroll flex items-center"
+          className="pointer-events-auto w-full h-12 bg-black/65 backdrop-blur-md border border-white/15 rounded-xl px-1.5 shadow-2xl overflow-x-auto no-scrollbar flex items-center"
         >
           <div className="flex items-center justify-start gap-1 min-w-max">
             {visibleItems.map((item) => {
@@ -1231,7 +1235,7 @@ export const BuilderOverlay: React.FC<BuilderOverlayProps> = ({
                     onSelectBlockType(isTrussSlot ? trussConfig.subType : item.type)
                   }
                   title={`${item.label} — ${item.description}`}
-                  className={`relative flex flex-col items-center justify-center w-[72px] sm:w-[78px] h-11 rounded-lg border transition-all cursor-pointer shrink-0 ${
+                  className={`relative flex flex-col items-center justify-center w-[64px] sm:w-[74px] h-10 rounded-lg border transition-all cursor-pointer shrink-0 ${
                     isSelected
                       ? 'bg-cyan-500/25 border-cyan-400 text-white shadow-md'
                       : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10 hover:text-white'

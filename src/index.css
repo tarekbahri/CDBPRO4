@@ -125,3 +125,15 @@ input[type='range'].console-slider::-moz-range-thumb {
 .console-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.45);
 }
+
+/* Smooth horizontal scrollbars hidden cleanly on compact toolbars */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+

@@ -16,9 +16,9 @@ export const PWAInstallButton: React.FC = () => {
         type="button"
         onClick={() => void install()}
         title="Install BEYOND3D Stage as standalone app"
-        className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25 whitespace-nowrap shrink-0 cursor-pointer min-h-[34px]"
+        className="flex items-center gap-1 px-2 h-7 rounded-md text-[11px] font-semibold bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25 whitespace-nowrap shrink-0 cursor-pointer"
       >
-        <Download className="w-3.5 h-3.5 shrink-0" />
+        <Download className="w-3 h-3 shrink-0" />
         <span className="hidden lg:inline">Install App</span>
       </button>
     );
@@ -31,9 +31,9 @@ export const PWAInstallButton: React.FC = () => {
           type="button"
           onClick={() => setShowIOSGuide(true)}
           title="Install Borderless iPhone App"
-          className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25 whitespace-nowrap shrink-0 cursor-pointer min-h-[34px]"
+          className="flex items-center gap-1 px-2 h-7 rounded-md text-[11px] font-semibold bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Share className="w-3.5 h-3.5 shrink-0" />
+          <Share className="w-3 h-3 shrink-0" />
           <span className="hidden md:inline">iOS App</span>
         </button>
 

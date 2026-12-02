@@ -11,6 +11,7 @@ import {
   type AudioMetrics,
   type BlockType,
   type ConsoleState,
+  type LedMappingMode,
   type LedWallConfig,
   type StageBlockConfig,
   type TrussConfig,
@@ -18,6 +19,7 @@ import {
 } from '../types/stage';
 import { resolveEffectiveCalibration } from './calibration';
 import { createCrowdBarrierInstance } from './crowdBuilders';
+import { remapLedWallTargetsUvs, type LedScreenTarget } from './ledWallUvMapper';
 import { getOrBuildBatchedTemplate } from './mergedTemplates';
 import { createProLaserInstance } from './proLaserBuilders';
 import {
@@ -502,10 +504,18 @@ function buildLedWall(data: VoxelBlock): VoxelBlockInstance {
 
     const scrGeo = new THREE.ShapeGeometry(shape);
     normalizeShapeUvs(scrGeo, minX, maxX, minY, maxY);
-    scrMat.uniforms.uAspect.value = w / Math.max(1, h);
+    scrGeo.userData.baseUv = new Float32Array(scrGeo.attributes.uv.array as ArrayLike<number>);
+    const baseAspect = w / Math.max(1, h);
+    scrMat.uniforms.uAspect.value = baseAspect;
     const scr = new THREE.Mesh(scrGeo, scrMat);
     scr.position.set(0, 0, 0.095);
     root.add(scr);
+    root.userData.ledScreenTarget = {
+      root,
+      mesh: scr,
+      mat: scrMat,
+      baseAspect,
+    } satisfies LedScreenTarget;
 
     allowBanner = Boolean(data.ledIsMainCenter);
     root.userData.localSolidBox = new THREE.Box3(
@@ -543,10 +553,18 @@ function buildLedWall(data: VoxelBlock): VoxelBlockInstance {
     root.add(spineInst);
 
     const scrGeo = new THREE.PlaneGeometry(w - 0.08, h - 0.08);
-    scrMat.uniforms.uAspect.value = w / Math.max(1, h);
+    scrGeo.userData.baseUv = new Float32Array(scrGeo.attributes.uv.array as ArrayLike<number>);
+    const baseAspect = w / Math.max(1, h);
+    scrMat.uniforms.uAspect.value = baseAspect;
     const scr = new THREE.Mesh(scrGeo, scrMat);
     scr.position.set(0, h / 2, 0.095);
     root.add(scr);
+    root.userData.ledScreenTarget = {
+      root,
+      mesh: scr,
+      mat: scrMat,
+      baseAspect,
+    } satisfies LedScreenTarget;
 
     allowBanner = true;
     root.userData.localSolidBox = new THREE.Box3(
@@ -713,6 +731,21 @@ function buildLedWall(data: VoxelBlock): VoxelBlockInstance {
     },
   };
   return inst;
+}
+
+export function remapLedWallGroupUvs(
+  instances: Iterable<VoxelBlockInstance>,
+  mappingMode: LedMappingMode = 'unified'
+): void {
+  const targets: LedScreenTarget[] = [];
+  for (const inst of instances) {
+    if (inst.data.type !== 'led_wall' || inst.data.ledIsLogo) continue;
+    const target = inst.root.userData?.ledScreenTarget as LedScreenTarget | undefined;
+    if (target) {
+      targets.push(target);
+    }
+  }
+  remapLedWallTargetsUvs(targets, mappingMode);
 }
 
 // 11. Pro DJ Booth (2x CDJ-3000 + DJM-A9 Mixer + LED Brand Fascia, lights OFF until Power ON)

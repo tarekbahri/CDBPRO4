@@ -29,6 +29,8 @@ import {
   getFxSimpleTabForType,
   isWithinBuilderGrid,
 } from './fxSetupHelpers.ts';
+import * as THREE from 'three';
+import { remapLedWallTargetsUvs, type LedScreenTarget } from './ledWallUvMapper.ts';
 import type { VoxelBlock } from '../types/stage.ts';
 
 const ANCHORS: StageCameraAnchors = {
@@ -197,3 +199,50 @@ test('HOME_AIM_RESET_PATCH restores XY Aim, Rotation, and Spread to center', () 
     beamZoom: 1.0,
   });
 });
+
+test('remapLedWallTargetsUvs maps multi-panel arrays seamlessly in unified mode and restores in per_panel mode', () => {
+  const makePanel = (gx: number, gy: number, w: number, h: number): LedScreenTarget => {
+    const root = new THREE.Group();
+    root.position.set(gx, gy, -4);
+    const geo = new THREE.PlaneGeometry(w, h);
+    geo.userData.baseUv = new Float32Array(geo.attributes.uv.array as ArrayLike<number>);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uAspect: { value: w / h } },
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, h / 2, 0.095);
+    root.add(mesh);
+    return { root, mesh, mat, baseAspect: w / h };
+  };
+
+  // 2x2 grid of 4x2m panels => total 8m x 4m combined screen
+  const bottomLeft = makePanel(-2, 0, 4, 2);
+  const bottomRight = makePanel(2, 0, 4, 2);
+  const topLeft = makePanel(-2, 2, 4, 2);
+  const topRight = makePanel(2, 2, 4, 2);
+  const panels = [bottomLeft, bottomRight, topLeft, topRight];
+
+  remapLedWallTargetsUvs(panels, 'unified');
+
+  // PlaneGeometry vertex order: 0=top-left, 1=top-right, 2=bottom-left, 3=bottom-right
+  const blUv = bottomLeft.mesh.geometry.attributes.uv as THREE.BufferAttribute;
+  assert.ok(Math.abs(blUv.getX(2) - 0.0) < 1e-5);
+  assert.ok(Math.abs(blUv.getY(2) - 0.0) < 1e-5);
+  assert.ok(Math.abs(blUv.getX(1) - 0.5) < 1e-5);
+  assert.ok(Math.abs(blUv.getY(1) - 0.5) < 1e-5);
+
+  const trUv = topRight.mesh.geometry.attributes.uv as THREE.BufferAttribute;
+  assert.ok(Math.abs(trUv.getX(2) - 0.5) < 1e-5);
+  assert.ok(Math.abs(trUv.getY(2) - 0.5) < 1e-5);
+  assert.ok(Math.abs(trUv.getX(1) - 1.0) < 1e-5);
+  assert.ok(Math.abs(trUv.getY(1) - 1.0) < 1e-5);
+  assert.ok(Math.abs(topRight.mat.uniforms.uAspect.value - 2.0) < 1e-5);
+
+  // Toggling to per_panel restores each panel to full 0..1 UVs
+  remapLedWallTargetsUvs(panels, 'per_panel');
+  assert.ok(Math.abs(blUv.getX(1) - 1.0) < 1e-5);
+  assert.ok(Math.abs(blUv.getY(1) - 1.0) < 1e-5);
+  assert.ok(Math.abs(trUv.getX(2) - 0.0) < 1e-5);
+  assert.ok(Math.abs(trUv.getY(2) - 0.0) < 1e-5);
+});
+

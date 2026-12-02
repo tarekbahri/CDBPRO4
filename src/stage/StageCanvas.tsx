@@ -43,6 +43,7 @@ import {
   createForwardDirectionArrow,
   createGhostPreviewGroup,
   createVoxelBlockInstance,
+  remapLedWallGroupUvs,
   type VoxelBlockInstance,
 } from './fixtureBuilders';
 import {
@@ -500,6 +501,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   }, [blocks]);
 
   const syncBlocksFnRef = useRef<(() => void) | null>(null);
+  const remapLedUvsFnRef = useRef<(() => void) | null>(null);
   const syncGhostShapeFnRef = useRef<(() => void) | null>(null);
   const resumeLoopFnRef = useRef<(() => void) | null>(null);
   const resizeFnRef = useRef<(() => void) | null>(null);
@@ -517,6 +519,10 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     consoleState.modelCalibrations,
     displayPureMode,
   ]);
+
+  useEffect(() => {
+    remapLedUvsFnRef.current?.();
+  }, [ledConfig.mappingMode]);
 
   useEffect(() => {
     syncGhostShapeFnRef.current?.();
@@ -814,6 +820,8 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
 
       instancedBatcher.syncBlocks(nextList);
 
+      remapLedWallGroupUvs(blockMap.values(), ledCfgRef.current.mappingMode ?? 'unified');
+
       // Link live pyro flame cannon emitters strictly to placed flame_cannon blocks
       const placedFlameCannons: Array<{
         x: number;
@@ -865,6 +873,9 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     };
 
     syncBlocksFnRef.current = syncBlocks;
+    remapLedUvsFnRef.current = () => {
+      remapLedWallGroupUvs(blockMap.values(), ledCfgRef.current.mappingMode ?? 'unified');
+    };
     syncGhostShapeFnRef.current = syncGhostShape;
     syncBlocks();
 

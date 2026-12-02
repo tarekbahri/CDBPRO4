@@ -222,11 +222,14 @@ export interface StageBlockConfig {
   scaleH: StageHeightScale;
 }
 
+export type LedMappingMode = 'unified' | 'per_panel';
+
 export interface LedWallConfig {
   width: number;  // 1..12m
   height: number; // 1..8m
   useMedia: boolean;
   videoPlaying?: boolean;
+  mappingMode?: LedMappingMode;
 }
 
 export type VjStreamStatus =
