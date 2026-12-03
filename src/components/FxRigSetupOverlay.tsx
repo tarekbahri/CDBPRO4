@@ -77,7 +77,7 @@ interface FxRigSetupOverlayProps {
   onClearCue: (slotId: number) => void;
 }
 
-export const FxRigSetupOverlay: React.FC<FxRigSetupOverlayProps> = ({
+const FxRigSetupOverlayInner: React.FC<FxRigSetupOverlayProps> = ({
   blocks,
   selectedFxBlockId,
   selectedFxModelType,
@@ -207,9 +207,9 @@ export const FxRigSetupOverlay: React.FC<FxRigSetupOverlayProps> = ({
       />
 
       {/* Top-Left Simple Icon Tabs + Tap Hint */}
-      <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5 max-w-[calc(100vw-24px)] pointer-events-auto">
+      <div className="absolute top-2.5 left-2.5 z-20 flex flex-col items-start gap-1.5 max-w-[calc(100vw-24px)] pointer-events-auto">
         <div
-          className="flex items-center gap-1 p-1 rounded-xl bg-black/65 backdrop-blur-md border border-white/15 shadow-xl"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[#080b11]/92 border border-white/15 shadow-xl"
           role="tablist"
           aria-label="Choose Stage Gear Category"
         >
@@ -247,7 +247,7 @@ export const FxRigSetupOverlay: React.FC<FxRigSetupOverlayProps> = ({
 
         {/* Friendly Selection Pill / Multi-model Quick Picker */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-md border border-white/12 text-[11px] text-slate-200 flex items-center gap-2 shadow-lg">
+          <div className="px-2.5 py-1 rounded-lg bg-[#080b11]/92 border border-white/12 text-[11px] text-slate-200 flex items-center gap-2 shadow-lg">
             <span>
               {selectedBlock
                 ? `Tapped 1x ${activeGearLabel}`
@@ -293,7 +293,7 @@ export const FxRigSetupOverlay: React.FC<FxRigSetupOverlayProps> = ({
       {/* Compact Translucent Bottom Control Bar (3 Visual Controls + Contextual Video / DJ Name) */}
       <section
         aria-label="Simple FX Setup Bar"
-        className="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-20 w-[min(920px,96vw)] bg-black/65 backdrop-blur-md border border-white/15 rounded-2xl p-2.5 sm:p-3 shadow-2xl flex flex-col gap-2.5"
+        className="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-20 w-[min(920px,96vw)] bg-[#080b11]/94 border border-white/15 rounded-2xl p-2.5 sm:p-3 shadow-2xl flex flex-col gap-2.5"
       >
         {/* Contextual LED Screen / Logo Laser Bar */}
         {showLedOrLogoExtras && (
@@ -490,3 +490,5 @@ export const FxRigSetupOverlay: React.FC<FxRigSetupOverlayProps> = ({
     </>
   );
 };
+
+export const FxRigSetupOverlay = React.memo(FxRigSetupOverlayInner);

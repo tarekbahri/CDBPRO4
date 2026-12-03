@@ -105,7 +105,7 @@ export const ProjectManagerModal: React.FC<ProjectManagerModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Project Manager"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3"
     >
       <input
         ref={fileInputRef}

@@ -44,7 +44,7 @@ export const DualScreenModal: React.FC<DualScreenModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Dual-Screen Link"

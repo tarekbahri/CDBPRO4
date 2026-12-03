@@ -76,28 +76,29 @@ export const TopBar: React.FC<TopBarProps> = ({
   const hasAudioTrack = audioStatus.source === 'file' && Boolean(audioStatus.trackName);
 
   return (
-    <header className="relative z-30 h-9 sm:h-10 bg-[#08090d] border-b border-white/10 flex flex-nowrap items-center justify-between gap-2 px-2 shrink-0 overflow-x-auto no-scrollbar safe-area-header">
-      {/* Brand Wordmark + Custom DJ Artist Branding */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        <span className="font-display text-sm sm:text-base font-bold tracking-wider text-white whitespace-nowrap">
-          BEYOND<span className="text-cyan-400">3D</span>
-        </span>
-        <div
-          title="Custom DJ Name / Logo Text (renders on DJ Booth, LogoLas 24 & LED Video Wall)"
-          className="flex items-center gap-1 px-1.5 h-6.5 rounded-md bg-[#11141c] border border-amber-400/30 focus-within:border-amber-400"
-        >
-          <Headphones className="w-3 h-3 text-amber-300 shrink-0" />
-          <input
-            type="text"
-            maxLength={18}
-            value={djBrandText}
-            onChange={(e) => onChangeDjBrand(e.target.value)}
-            placeholder="DJ Brand"
-            aria-label="DJ Name or Logo Text"
-            className="w-16 sm:w-24 bg-transparent text-[11px] font-display font-bold tracking-wider text-white placeholder:text-slate-500 outline-none"
-          />
+    <header className="relative z-30 w-full bg-[#08090d] border-b border-white/10 shrink-0 safe-area-header">
+      <div className="h-10 sm:h-11 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap no-scrollbar">
+        {/* Brand Wordmark + Custom DJ Artist Branding */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="font-display text-sm sm:text-base font-bold tracking-wider text-white whitespace-nowrap">
+            BEYOND<span className="text-cyan-400">3D</span>
+          </span>
+          <div
+            title="Custom DJ Name / Logo Text (renders on DJ Booth, LogoLas 24 & LED Video Wall)"
+            className="flex items-center gap-1 px-1.5 h-6.5 rounded-md bg-[#11141c] border border-amber-400/30 focus-within:border-amber-400"
+          >
+            <Headphones className="w-3 h-3 text-amber-300 shrink-0" />
+            <input
+              type="text"
+              maxLength={18}
+              value={djBrandText}
+              onChange={(e) => onChangeDjBrand(e.target.value)}
+              placeholder="DJ Brand"
+              aria-label="DJ Name or Logo Text"
+              className="w-16 sm:w-24 bg-transparent text-[11px] font-display font-bold tracking-wider text-white placeholder:text-slate-500 outline-none"
+            />
+          </div>
         </div>
-      </div>
 
       {/* 3-Mode Workflow Bar + Master Power Button */}
       <div className="flex items-center gap-1.5 shrink-0">
@@ -315,6 +316,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
           <span>{isPackagingZip ? 'ZIP...' : 'Source ZIP'}</span>
         </button>
+        </div>
       </div>
     </header>
   );

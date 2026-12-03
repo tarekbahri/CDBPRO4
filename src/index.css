@@ -34,17 +34,22 @@
 }
 
 .safe-area-bottom {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom, 0px));
 }
 
 .safe-area-top-right {
-  top: max(12px, env(safe-area-inset-top, 0px));
-  right: max(12px, env(safe-area-inset-right, 0px));
+  top: max(8px, env(safe-area-inset-top, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
 }
 
 .safe-area-top-left {
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: max(8px, env(safe-area-inset-left, 0px));
+}
+
+.safe-area-x {
+  padding-left: max(0.375rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.375rem, env(safe-area-inset-right, 0px));
 }
 
 .font-display {

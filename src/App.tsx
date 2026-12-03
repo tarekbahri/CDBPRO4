@@ -55,6 +55,11 @@ import {
   upsertSavedProject,
 } from './utils/projectStorage';
 import {
+  enterLiveScreenMode,
+  exitLiveScreenMode,
+  shouldShowStandaloneLiveMode,
+} from './utils/liveScreenMode';
+import {
   DualScreenPeerManager,
   type DualConnectionStatus,
   type DualScreenRole,
@@ -91,7 +96,13 @@ import {
 } from './types/stage';
 
 export default function App() {
-  const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [showIntro, setShowIntro] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') return false;
+    }
+    return true;
+  });
   const [introFading, setIntroFading] = useState<boolean>(false);
   const [mode, setMode] = useState<AppMode>('builder');
   const [blocks, setBlocks] = useState<VoxelBlock[]>([]);
@@ -879,6 +890,12 @@ export default function App() {
         setSelectedFxBlockId(null);
       }
       handleChangeConsole({ calibrationPreview: nextMode === 'fx_setup' });
+      if (nextMode === 'console') {
+        window.scrollTo(0, 0);
+        enterLiveScreenMode();
+      } else {
+        exitLiveScreenMode();
+      }
     },
     [handleChangeConsole]
   );
@@ -2148,13 +2165,7 @@ export default function App() {
     setStageAudioUnmuted(false);
     setMode('console');
     window.scrollTo(0, 0);
-    try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        void document.documentElement.requestFullscreen().catch(() => {});
-      }
-    } catch {
-      // iOS Safari relies on fixed 100vw x 100dvh viewport-fit=cover
-    }
+    enterLiveScreenMode();
     peerManagerRef.current?.startDisplayHost();
   }, []);
 
@@ -2172,13 +2183,7 @@ export default function App() {
     }
     setStageAudioUnmuted(false);
     setDualModalOpen(false);
-    try {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        void document.exitFullscreen().catch(() => {});
-      }
-    } catch {
-      // ignore
-    }
+    exitLiveScreenMode();
   }, [audioEngine]);
 
   const handleResyncStage = useCallback(() => {
@@ -2252,12 +2257,16 @@ export default function App() {
 
   const isDisplayMode = dualRole === 'display';
   const isControllerLinked = dualRole === 'controller' && dualStatus === 'connected';
-  const showFullConsole = isControllerLinked || (!isDisplayMode && mode === 'console');
+  const showFullConsole = shouldShowStandaloneLiveMode({
+    mode,
+    dualRole,
+    isControllerLinked,
+  });
 
   return (
     <div
       className={
-        isDisplayMode
+        isDisplayMode || showFullConsole
           ? 'fixed inset-0 w-screen h-dvh bg-black text-slate-100 overflow-hidden'
           : 'w-screen h-dvh flex flex-col bg-black text-slate-100 overflow-hidden'
       }
@@ -2288,8 +2297,8 @@ export default function App() {
       )}
 
       {showFullConsole ? (
-        /* TRUE FULLSCREEN PRO HARDWARE CONSOLE (100dvh x 100vw, Zero Scroll) */
-        <main className="relative flex-1 min-h-0 h-dvh w-screen overflow-hidden bg-[#090b0e]">
+        /* TRUE FULLSCREEN LIVE MODE (100vw x 100dvh, Editor Toolbars Hidden) */
+        <main className="fixed inset-0 h-dvh w-screen overflow-hidden bg-[#090b0e]">
           <LiveConsoleDeck
             consoleState={consoleState}
             onChangeConsole={handleChangeConsole}

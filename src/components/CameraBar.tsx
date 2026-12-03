@@ -27,8 +27,8 @@ export const CameraBar: React.FC<CameraBarProps> = ({
     <div
       className={
         embedded
-          ? 'flex items-center gap-0.5 p-0.5 rounded-lg bg-black/65 backdrop-blur-md border border-white/15 shadow-xl shrink-0 h-8'
-          : 'absolute top-2 right-2 z-20 flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0b0f17]/90 backdrop-blur-md border border-white/15 shadow-xl max-w-[calc(100vw-16px)] overflow-x-auto no-scrollbar h-8'
+          ? 'flex flex-nowrap items-center gap-0.5 p-0.5 rounded-lg bg-black/70 backdrop-blur-md border border-white/15 shadow-xl max-w-full overflow-x-auto whitespace-nowrap no-scrollbar h-8'
+          : 'absolute top-2 right-2 z-20 flex flex-nowrap items-center gap-0.5 p-0.5 rounded-lg bg-[#0b0f17]/90 backdrop-blur-md border border-white/15 shadow-xl max-w-[calc(100vw-16px)] overflow-x-auto whitespace-nowrap no-scrollbar h-8'
       }
       role="group"
       aria-label="Camera Presets"

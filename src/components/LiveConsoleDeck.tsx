@@ -7,7 +7,6 @@ import {
   Film,
   Flame,
   FolderOpen,
-  Hammer,
   Landmark,
   Lightbulb,
   LogOut,
@@ -29,7 +28,6 @@ import {
   Volume2,
   Wifi,
   Wind,
-  Wrench,
   X,
   Zap,
 } from 'lucide-react';
@@ -332,7 +330,7 @@ const VerticalFader: React.FC<VerticalFaderProps> = ({
         </div>
       </div>
 
-      <span className="font-display text-[6.5px] min-[390px]:text-[7.5px] sm:text-[8.5px] font-bold tracking-tight sm:tracking-wider text-slate-300 uppercase whitespace-nowrap shrink-0 leading-none">
+      <span className="font-display text-[6.5px] lg:text-[8.5px] font-bold tracking-tight lg:tracking-wider text-slate-300 uppercase whitespace-nowrap shrink-0 max-w-full truncate leading-none">
         {label}
       </span>
     </div>
@@ -761,11 +759,13 @@ export const LiveConsoleDeck: React.FC<LiveConsoleDeckProps> = ({
     else liveChange(patch);
   };
 
+  const showExitLiveBtn = !isControllerLinked && Boolean(onChangeMode);
+
   return (
     <section
       ref={sectionRef}
       aria-label="Pro Hardware Lighting & Laser Console"
-      className="h-dvh w-screen bg-[#090b0e] text-slate-100 flex flex-col overflow-hidden select-none safe-area-bottom"
+      className="h-dvh w-screen bg-[#090b0e] text-slate-100 flex flex-col overflow-hidden select-none safe-area-bottom safe-area-x"
     >
       <input
         ref={musicInputRef}
@@ -788,34 +788,34 @@ export const LiveConsoleDeck: React.FC<LiveConsoleDeckProps> = ({
         aria-label="Upload LED Video Wall File"
       />
 
-      {/* TOP SLIM STRIP: Compact Portrait-First Bar with MP3, POWER ON, Save, Load, 4-Digit Room Code & Fullscreen */}
-      <header className="safe-area-header shrink-0 bg-[#0d1016] border-b border-white/10 px-1.5 sm:px-2 py-0.5 sm:py-1 flex flex-wrap md:flex-nowrap items-center justify-between gap-0.5 sm:gap-1">
-        {/* Row 1 on Portrait: Mode Nav (Standalone) + Track Deck + Output */}
-        <div className="w-full md:w-auto flex items-center gap-1 min-w-0 flex-1">
-          {!isControllerLinked && onChangeMode && (
-            <div className="flex items-center gap-1 shrink-0 pr-1 border-r border-white/10">
-              <button
-                type="button"
-                onClick={() => onChangeMode('builder')}
-                title="Switch to 1. Builder"
-                aria-label="Builder"
-                className="h-6 sm:h-7 px-1.5 rounded bg-[#131720] hover:bg-white/10 border border-white/12 text-[9.5px] sm:text-[10px] font-semibold text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              >
-                <Hammer className="w-3 h-3 text-cyan-400 shrink-0" />
-                <span className="hidden lg:inline">Builder</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeMode('fx_setup')}
-                title="Switch to 2. FX & Rig Setup"
-                aria-label="FX Setup"
-                className="h-6 sm:h-7 px-1.5 rounded bg-[#131720] hover:bg-white/10 border border-white/12 text-[9.5px] sm:text-[10px] font-semibold text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              >
-                <Wrench className="w-3 h-3 text-violet-400 shrink-0" />
-                <span className="hidden lg:inline">FX Rig</span>
-              </button>
-            </div>
-          )}
+      {/* Subtle Floating Exit Live Mode Button (Corner) */}
+      {showExitLiveBtn && (
+        <button
+          type="button"
+          onClick={() => onChangeMode?.('builder')}
+          aria-label="Exit Live Mode"
+          title="Exit Live Mode and return to Builder"
+          style={{
+            top: 'max(4px, env(safe-area-inset-top, 0px))',
+            right: 'max(6px, env(safe-area-inset-right, 0px))',
+          }}
+          className="fixed z-40 h-6 md:h-7 px-2 md:px-2.5 rounded-md bg-black/70 hover:bg-black/95 backdrop-blur-md border border-white/15 hover:border-cyan-400/50 text-[9.5px] md:text-[10.5px] font-semibold text-slate-200 hover:text-white shadow-lg flex items-center gap-1 opacity-85 hover:opacity-100 transition-all cursor-pointer whitespace-nowrap"
+        >
+          <LogOut className="w-3 h-3 text-cyan-300 shrink-0" />
+          <span>Exit Live Mode</span>
+        </button>
+      )}
+
+      {/* TOP SLIM STRIP: Compact Portrait-First Bar with MP3, POWER ON, Save, Load, Sync & Fullscreen */}
+      <header className="safe-area-header shrink-0 bg-[#0d1016] border-b border-white/10 px-1.5 sm:px-2 pt-1 pb-0.5 md:py-1">
+        <div className={showExitLiveBtn ? 'md:pr-[124px]' : ''}>
+          <div className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-1 md:overflow-x-auto no-scrollbar">
+            {/* Row 1 on Portrait: Track Deck + Audio Output (clears floating Exit Live Mode corner button) */}
+            <div
+              className={`w-full md:w-auto flex items-center gap-1 min-w-0 md:shrink-0 flex-1 ${
+                showExitLiveBtn ? 'pr-[106px] md:pr-0' : ''
+              }`}
+            >
 
           <button
             type="button"
@@ -850,7 +850,7 @@ export const LiveConsoleDeck: React.FC<LiveConsoleDeckProps> = ({
             )}
           </button>
 
-          <div className="hidden sm:flex items-center gap-1 px-1.5 h-6 sm:h-7 rounded bg-[#06080b] border border-white/10 max-w-[120px] shrink-0">
+          <div className="hidden xl:flex items-center gap-1 px-1.5 h-6 sm:h-7 rounded bg-[#06080b] border border-white/10 max-w-[120px] shrink-0">
             <Music className="w-3 h-3 text-fuchsia-300 shrink-0" />
             <span className="text-[10px] text-slate-200 truncate">
               {hasAudioTrack ? audioStatus.trackName : 'No Track'}
@@ -1038,6 +1038,8 @@ export const LiveConsoleDeck: React.FC<LiveConsoleDeckProps> = ({
             </button>
           </div>
         </div>
+        </div>
+        </div>
       </header>
 
       {/* REMOTE LIVE CAMERA ANGLES & SUBWOOFER BASS SHAKE STRIP (Synced to iPhone Display) */}
@@ -1199,12 +1201,12 @@ export const LiveConsoleDeck: React.FC<LiveConsoleDeckProps> = ({
         </div>
       </div>
 
-      {/* STRICT FIT-TO-SCREEN RESPONSIVE GRID CONSOLE BODY (100dvh, Zero Scroll) */}
-      <div className="flex-1 min-h-0 p-1 sm:p-1.5 flex flex-col sm:grid sm:grid-cols-12 gap-1 sm:gap-1.5 overflow-hidden">
+      {/* STRICT FIT-TO-SCREEN RESPONSIVE GRID CONSOLE BODY (100dvh, Zero Outer Page Scroll) */}
+      <div className="flex-1 min-h-0 p-1 sm:p-1.5 flex flex-col sm:grid sm:grid-cols-12 gap-1 sm:gap-1.5 overflow-y-auto sm:overflow-hidden no-scrollbar">
         {/* TOP / LEFT PANEL: Laser Patterns, Fixtures/DMX & Independent Color Banks */}
-        <div className="sm:col-span-5 shrink-0 sm:min-h-0 p-1 sm:p-1.5 rounded-lg bg-[#0d1016] border border-white/10 flex flex-col justify-between gap-0.5 sm:gap-1 overflow-hidden">
-          {/* 1. Laser Patterns (Compact Responsive Grid: 4x4 Mobile / 5x3 Tablet+Desktop) */}
-          <div className="flex flex-col gap-0.5 shrink-0 md:flex-1 md:min-h-0">
+        <div className="sm:col-span-5 shrink-0 sm:min-h-0 p-1 sm:p-1.5 rounded-lg bg-[#0d1016] border border-white/10 flex flex-col justify-between gap-0.5 sm:gap-1 overflow-y-auto no-scrollbar">
+          {/* 1. Laser Patterns (Compact Responsive Grid: 4x4, never crushes on short landscape screens) */}
+          <div className="flex flex-col gap-0.5 shrink-0 lg:flex-1 lg:min-h-0">
             <div className="flex items-center justify-between gap-2 shrink-0">
               <span className="font-display text-[8.5px] sm:text-[9px] font-bold tracking-widest text-cyan-300 uppercase whitespace-nowrap leading-none">
                 Laser Patterns
@@ -1229,7 +1231,7 @@ export const LiveConsoleDeck: React.FC<LiveConsoleDeckProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-4 gap-0.5 md:flex-1 md:min-h-0 md:grid-rows-4">
+            <div className="grid grid-cols-4 gap-0.5 min-h-[74px] lg:flex-1 lg:min-h-0 lg:grid-rows-4">
               {LASER_PATTERNS.map((pat) => {
                 const active = consoleState.laserPattern === pat.id;
                 const isSingleBeam = pat.id === 'single_beam';
@@ -1641,7 +1643,7 @@ export const LiveConsoleDeck: React.FC<LiveConsoleDeckProps> = ({
         </div>
 
         {/* MIDDLE PANEL: SHOW MACROS + INSTANT FX BANK (Hold-to-Fire Tactile Pads) */}
-        <div className="sm:col-span-3 lg:col-span-2 shrink-0 sm:min-h-0 p-1 sm:p-1.5 rounded-lg bg-[#0d1016] border border-white/10 flex flex-col gap-1 overflow-hidden">
+        <div className="sm:col-span-3 lg:col-span-2 shrink-0 sm:min-h-0 p-1 sm:p-1.5 rounded-lg bg-[#0d1016] border border-white/10 flex flex-col gap-1 overflow-y-auto no-scrollbar">
           {placedControlHubs.length > 0 && (
             <div className="shrink-0 flex flex-wrap items-center gap-0.5 pb-1 border-b border-white/10">
               <span className="font-display text-[7px] font-bold tracking-wider text-violet-300 uppercase mr-0.5">
@@ -1914,7 +1916,7 @@ export const LiveConsoleDeck: React.FC<LiveConsoleDeckProps> = ({
 
                 {/* Compact 140-170 BPM Slider */}
                 <div
-                  className="shrink-0 flex flex-col justify-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#091217] border border-cyan-400/30 min-w-[74px] sm:min-w-[66px]"
+                  className="shrink-0 flex flex-col justify-center gap-0.5 px-1 py-0.5 rounded-md bg-[#091217] border border-cyan-400/30 min-w-[54px] lg:min-w-[66px]"
                   title="Adjust Auto-Tilt Beat Tempo (140 - 170 BPM)"
                 >
                   <div className="flex items-center justify-between gap-1 leading-none">
